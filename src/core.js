@@ -151,7 +151,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1212g';
+const BUILD='v1212h';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -491,7 +491,7 @@ cv.addEventListener('click',e=>{
   if(!canMove())return;
   const c=pt(e);if(c<0)return;
   if(game.input==='place'){if(legalNow.includes(c))doMove(c);return}
-  if(game.input==='custom'){const m=game.tap(c,st,legalNow);if(m!==null&&m!==undefined&&legalNow.includes(m))doMove(m);else draw();return}
+  if(game.input==='custom'){const r=game.tap(c,st,legalNow);const list=r==null?[]:[].concat(r);if(list.length&&legalNow.includes(list[0])){for(const m of list){if(!canMove()||!legalNow.includes(m))break;doMove(m)}}else draw();return}
   if(game.direct){const d=game.direct(c).find(x=>legalNow.includes(x));if(d!==undefined){sel=-1;hidePromo();doMove(d);return}}
   if(sel>=0){
     const cand=legalNow.filter(m=>m>=0&&m%10000===sel*100+c);
