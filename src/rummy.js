@@ -239,7 +239,7 @@ function layout(W,H,s,me){
     if(ok)break;tw*=.9;
   }
   // 내 타일
-  const R=me>=0?s.racks[me].slice().sort((a,b)=>typ(a)-typ(b)):[];
+  const R=me>=0?s.racks[me].slice().sort((a,b)=>{const x=typ(a),y=typ(b);if(x===JK||y===JK)return (x===JK)-(y===JK)||a-b;return num(x)-num(y)||col(x)-col(y)||a-b}):[];
   let rw=Math.max(W/16,Math.min(30,W/11));const top=H*.71,bottom=H-pad;
   for(let iter=0;iter<10;iter++){const per=Math.floor((W-pad*2)/(rw*1.06)),rows=Math.ceil(R.length/per)||1;if(rows*(rw*1.38+rw*.2)<=bottom-top)break;rw*=.9}
   const per=Math.floor((W-pad*2)/(rw*1.06));
