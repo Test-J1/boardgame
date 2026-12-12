@@ -1,0 +1,349 @@
+// ===== 공용 진행: 모드, 컴퓨터, 무르기, 점수, 온라인 =====
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),box=$('box');
+let game=GAMES[0],hist=[],st=null,legalNow=[],sel=-1,hover=-1,thinking=false,aiTimer=0;
+let mode='ai',human=0,level='hard',scores={};
+try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)scores=s.scores}catch(e){}
+const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores}))}catch(e){}};
+const sc=()=>scores[game.id]||(scores[game.id]=[0,0]);
+
+let W=0,H=0;
+function layout(){const r=box.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+const ro=new ResizeObserver(layout);ro.observe(box);
+
+// 판 상태 = 처음 상태에 수를 차례로 적용
+function replay(list){let s=game.init();for(const m of list)s=game.play(s,m);return s}
+function validList(list){let s=game.init();for(const m of list){if(!game.moves(s).includes(m))return false;s=game.play(s,m)}return true}
+function refresh(){legalNow=game.moves(st);sel=-1;ui();draw()}
+
+const myColor=()=>{if(mode==='ai')return human;if(mode==='pvp')return game.turn(st);if(!net||!net.st||!net.me)return -1;return net.st.b===net.me?0:net.st.w===net.me?1:-1};
+const flipView=()=>!!game.flip&&(mode==='ai'?human===1:mode==='online'?myColor()===1:false);
+const canMove=()=>{
+  if(thinking||game.end(st))return false;
+  if(mode==='online')return !!(net&&net.st&&net.st.b&&net.st.w&&present(net.st.b)&&present(net.st.w)&&myColor()===game.turn(st));
+  return mode==='pvp'||game.turn(st)===human;
+};
+function draw(){
+  if(!W||!st)return;
+  ctx.clearRect(0,0,W,H);
+  const targets=sel>=0?[...new Set(legalNow.filter(m=>m>=0&&Math.floor((m%10000)/100)===sel).map(m=>m%100))]:[];
+  game.draw(ctx,W,H,st,{sel,targets,hover,flip:flipView(),legal:legalNow,canMove:canMove()});
+}
+
+function afterMove(local){
+  const e=game.end(st);
+  if(e&&local&&e.w>=0&&mode!=='online'){sc()[e.w]++;save()}
+  refresh();maybeAI();
+}
+function doMove(m){
+  if(mode==='online'){net.st={...net.st,m:[...net.st.m,m]};hist=net.st.m.slice();st=game.play(st,m);scoreNet();send();refresh();return}
+  hist.push(m);st=game.play(st,m);afterMove(true);
+}
+// 컴퓨터 계산은 백그라운드(Web Worker)에서: 화면이 멈추지 않게
+let worker=null,aiSeq=0;
+try{
+  const src=document.getElementById('games').textContent+`
+self.onmessage=e=>{const d=e.data,g=GAMES.find(x=>x.id===d.gid);let s=g.init();for(const m of d.hist)s=g.play(s,m);let m=null;try{m=g.ai(s,d.level)}catch(err){m=null}postMessage({id:d.id,m})};`;
+  worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+  worker.onmessage=e=>onAI(e.data.id,e.data.m);
+  worker.onerror=()=>{worker=null};
+}catch(e){worker=null}
+let aiReq=null;
+function onAI(id,m){
+  if(!aiReq||aiReq.id!==id)return;
+  const r=aiReq;aiReq=null;thinking=false;
+  if(mode!=='ai'||game.id!==r.gid||hist.length!==r.len){ui();draw();return}
+  if(m===undefined||m===null||!legalNow.includes(m)){ui();draw();return}
+  doMove(m);
+}
+function maybeAI(){
+  if(mode!=='ai'||game.end(st)||game.turn(st)===human)return;
+  thinking=true;sel=-1;ui();draw();
+  const id=++aiSeq;aiReq={id,gid:game.id,len:hist.length};
+  clearTimeout(aiTimer);
+  aiTimer=setTimeout(()=>{
+    if(!aiReq||aiReq.id!==id)return;
+    if(worker){try{worker.postMessage({id,gid:game.id,hist:hist.slice(),level});return}catch(e){worker=null}}
+    let m=null;try{m=game.ai(st,level)}catch(e){}
+    onAI(id,m);
+  },120);
+}
+function cancelAI(){aiReq=null;thinking=false;clearTimeout(aiTimer)}
+
+function reset(){
+  cancelAI();hidePromo();
+  if(mode==='online'){if(net&&net.st&&myColor()>=0)netNewGame();else{hist=[];st=game.init();refresh()}return}
+  hist=[];st=game.init();refresh();maybeAI();
+}
+function undo(){
+  if(mode==='online'||thinking||!hist.length)return;
+  const e=game.end(st);if(e&&e.w>=0){sc()[e.w]=Math.max(0,sc()[e.w]-1);save()}
+  if(mode==='ai'){
+    let s=replay(hist);
+    do{hist.pop();s=replay(hist)}while(hist.length&&game.turn(s)!==human);
+    st=s;
+  }else{hist.pop();st=replay(hist)}
+  refresh();maybeAI();
+}
+
+// ---- 온라인: claude.ai에서는 room, 그 밖에서는 PeerJS ----
+let net=null;
+const ALPHA='abcdefghjkmnpqrstuvwxyz23456789';
+const seated=(s,p)=>!!p&&(s.b===p||s.w===p);
+const present=p=>!!p&&net&&net.peers.some(q=>q.peer===p);
+const netMsg=t=>{$('netMsg').textContent=t};
+function newCode(){let c='';const a=new Uint32Array(4);crypto.getRandomValues(a);for(const v of a)c+=ALPHA[v%ALPHA.length];return c}
+let roomP=null;
+async function getRoom(){
+  for(let i=0;i<5&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,150));
+  if(!(window.claude&&window.claude.use))return null;
+  if(!roomP){try{roomP=window.claude.use('room').catch(()=>null)}catch(e){roomP=Promise.resolve(null)}}
+  return await roomP;
+}
+function codeRoom(R,key){
+  const subs=[];let known=new Set();
+  const mine=p=>p.sameTab||(p.presence&&p.presence.bg===key);
+  const track=u=>{subs.push(u);return u};
+  return {
+    on:(t,h)=>track(R.on(t,m=>{if(m.data&&m.data.r===key)h(m)})),
+    emit:(t,d)=>R.emit(t,{...d,r:key}),
+    onPeers:h=>track(R.onPeers(ch=>{const ps=ch.peers.filter(mine),now=new Set(ps.map(p=>p.peer));const joined=ps.filter(p=>!known.has(p.peer));known=now;h({peers:ps,joined})})),
+    onConnection:h=>track(R.onConnection(h)),
+    onError:()=>{},
+    ready:()=>R.presence({bg:key}).catch(()=>{}),
+    leave:async()=>{subs.forEach(u=>{try{u()}catch(e){}});await R.presence({bg:null}).catch(()=>{})}
+  };
+}
+function peerRoom(key,create){return new Promise((res,rej)=>{
+  if(typeof Peer!=='function'){rej({type:'nolib'});return}
+  const L=[],PH=[],CH=[],conns=new Map();let me=null,alive=true,opened=false,errH=null;
+  const plist=()=>[{peer:me,sameTab:true,kind:'viewer'},...[...conns.keys()].map(id=>({peer:id,sameTab:false,kind:'viewer'}))];
+  const fireP=j=>{const ps=plist();PH.forEach(h=>h({peers:ps,joined:j}))};
+  const fireC=()=>CH.forEach(h=>h(!peer.disconnected));
+  const hostId='bgk7-'+key;
+  function hook(c){
+    c.on('open',()=>{conns.set(c.peer,c);if(errH)errH('');fireP([{peer:c.peer}])});
+    c.on('data',d=>{
+      if(!d||typeof d!=='object')return;
+      const from=create?c.peer:(typeof d.from==='string'?d.from:c.peer);
+      if(create)for(const [id,o] of conns)if(id!==c.peer&&o.open)o.send({from:c.peer,data:d.data});
+      L.forEach(h=>h({data:d.data,peer:from,sameTab:false}));
+    });
+    c.on('close',()=>{if(conns.get(c.peer)===c){conns.delete(c.peer);fireP([])}if(!create&&alive)setTimeout(connectHost,2500)});
+    c.on('error',()=>{});
+  }
+  function connectHost(){if(alive&&!conns.size&&!peer.disconnected)hook(peer.connect(hostId,{reliable:true,serialization:'json'}))}
+  const peer=create?new Peer(hostId):new Peer();
+  peer.on('open',id=>{me=id;fireC();if(!opened){opened=true;if(create)peer.on('connection',hook);else connectHost();res(api)}});
+  peer.on('error',e=>{
+    if(!opened){rej(e);try{peer.destroy()}catch(x){}return}
+    if(e.type==='peer-unavailable'&&alive)setTimeout(connectHost,3000);
+  });
+  peer.on('disconnected',()=>{fireC();if(alive)setTimeout(()=>{try{peer.reconnect()}catch(x){}},1500)});
+  const api={
+    on:(t,h)=>{L.push(h);return()=>{}},
+    emit:(t,d)=>{for(const o of conns.values())if(o.open)o.send({from:me,data:d});return Promise.resolve()},
+    onPeers:h=>{PH.push(h);setTimeout(()=>h({peers:plist(),joined:plist()}));return()=>{}},
+    onConnection:h=>{CH.push(h);setTimeout(()=>h(!peer.disconnected));return()=>{}},
+    onError:h=>{errH=h},
+    ready:()=>{},
+    leave:async()=>{alive=false;try{peer.destroy()}catch(x){}}
+  };
+})}
+function clean(d){
+  if(!d||typeof d!=='object'||d.gm!==game.id||typeof d.g!=='number'||!isFinite(d.g)||!Array.isArray(d.m)||d.m.length>1500)return null;
+  for(const i of d.m)if(!Number.isInteger(i)||i<-9||i>99999)return null;
+  const okp=v=>v===null||(typeof v==='string'&&v.length<=80);
+  if(!okp(d.b??null)||!okp(d.w??null))return null;
+  return {gm:d.gm,g:d.g,b:d.b??null,w:d.w??null,m:d.m.slice()};
+}
+const prefix=(a,b)=>a.every((v,i)=>b[i]===v);
+function send(){if(net&&net.st)Promise.resolve(net.nr.emit('state',net.st)).catch(e=>{if(e&&e.code==='not_permitted')netMsg('수를 보낼 권한이 없어요. 공유 메뉴에서 참여자 이상으로 초대받아야 해요.')})}
+function scoreNet(){
+  const e=game.end(st);
+  if(e&&e.w>=0&&!net.scored.has(net.st.g)){net.scored.add(net.st.g);const mc=myColor();if(mc>=0)net.score[mc===e.w?'me':'op']++}
+}
+function applyNet(){hist=net.st.m.slice();st=replay(hist);scoreNet();refresh()}
+function fixSeats(){
+  if(!net||!net.st||myColor()<0)return;
+  const other=myColor()===0?'w':'b';
+  if(present(net.st[other]))return;
+  const cand=net.peers.find(p=>p.kind==='viewer'&&p.peer!==net.me&&!seated(net.st,p.peer));
+  if(cand){net.st={...net.st,[other]:cand.peer};send()}
+  ui();
+}
+function onState(msg){
+  if(!net||msg.sameTab)return;
+  const s=clean(msg.data);if(!s)return;
+  const cur=net.st;let ok=false;
+  if(!cur)ok=true;
+  else if(s.g>cur.g)ok=cur.m.length===0||seated(cur,msg.peer);
+  else if(s.g===cur.g&&seated(cur,msg.peer)&&s.m.length>=cur.m.length&&prefix(cur.m,s.m)&&(s.m.length>cur.m.length||s.b!==cur.b||s.w!==cur.w))ok=true;
+  if(!ok||!validList(s.m))return;
+  net.st=s;applyNet();fixSeats();
+}
+function initGame(){
+  if(!net||net.st)return;
+  if(!net.me){setTimeout(initGame,300);return}
+  net.st={gm:game.id,g:Date.now(),b:net.me,w:null,m:[]};
+  applyNet();fixSeats();send();
+}
+async function joinRoom(code,create){
+  netMsg('연결하는 중…');
+  await leaveRoom(true);
+  const gid=game.id;
+  let nr=null;const R=await getRoom();
+  if(R)nr=codeRoom(R,gid+'-'+code);
+  else for(let i=0;i<4&&!nr;i++){
+    try{nr=await peerRoom(gid+'-'+code,create)}
+    catch(e){
+      if(create&&e&&e.type==='unavailable-id'){code=newCode();continue}
+      netMsg(e&&e.type==='nolib'?'연결 기능을 불러오지 못했어요. 새로고침해 주세요.':'연결 서버에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');return;
+    }
+  }
+  if(!nr){netMsg('방을 만들지 못했어요. 다시 시도해 주세요.');return}
+  if(mode!=='online'||game.id!==gid){nr.leave();return}
+  const n=net={code,nr,me:null,st:null,peers:[],timer:0,score:{me:0,op:0},scored:new Set(),conn:true};
+  nr.onError(t=>{if(net===n&&t)netMsg(t)});
+  nr.on('state',onState);
+  nr.onPeers(ch=>{if(net!==n)return;n.peers=ch.peers;
+    if(!n.me){const me=ch.peers.find(p=>p.sameTab);if(me)n.me=me.peer}
+    if(n.st&&myColor()>=0&&ch.joined.some(p=>!p.sameTab))send();
+    fixSeats();ui();draw()});
+  nr.onConnection(c=>{if(net!==n)return;n.conn=c;ui()});
+  nr.ready();
+  n.timer=setInterval(()=>{if(net===n&&n.st&&myColor()>=0){send();fixSeats()}},4000);
+  if(create)setTimeout(()=>{if(net===n&&!n.st)initGame()},300);
+  else setTimeout(()=>{if(net===n&&!n.st)netMsg('방을 찾지 못했어요. 코드와 게임 종류가 맞는지, 방장이 페이지를 열어 두었는지 확인해 주세요.')},8000);
+  hist=[];st=game.init();
+  netMsg(create?'친구에게 방 코드를 알려 주세요. 같은 게임 탭에서 입장해야 해요.':'방장에게 연결하는 중…');
+  refresh();
+}
+async function leaveRoom(quiet){
+  if(!net)return;
+  const n=net;net=null;clearInterval(n.timer);
+  try{await n.nr.leave()}catch(e){}
+  if(!quiet){netMsg('');reset()}
+}
+function netNewGame(){
+  const s=net.st,g=Math.max(Date.now(),s.g+1);
+  net.st=s.w?{gm:game.id,g,b:s.w,w:s.b,m:[]}:{gm:game.id,g,b:s.b,w:null,m:[]};
+  applyNet();send();netMsg(s.w?'새 판을 시작했어요. 차례가 바뀌었어요.':'');
+}
+
+// ---- 화면 ----
+function chip(el,i){const c=CHIP[game.chips[i]];el.style.background=c.bg;el.style.boxShadow=c.ring?`inset 0 0 0 4px ${c.ring},0 3px 5px rgba(0,0,0,.4)`:''}
+function ui(){
+  if(!st)return;
+  const on=mode==='online',t=game.turn(st),N=game.names,mc=myColor(),e=game.end(st);
+  chip($('tChip'),e&&e.w>=0?e.w:t);
+  const who=i=>mode==='ai'?(i===human?'나':'컴퓨터'):on&&mc>=0?(i===mc?'나':'상대'):N[i];
+  let tt,msg,win=false;
+  if(on&&(!net||!net.st)){tt='온라인 대전';msg=net?'방장에게 연결하는 중…':'방을 만들거나 코드로 입장하세요.'}
+  else if(e){
+    if(e.w<0){tt='무승부';msg=e.why}
+    else{tt=(mode==='pvp'||(on&&mc<0)?N[e.w]:who(e.w))+' 승리!';win=true;
+      msg=e.why+'. '+(mode==='ai'?(e.w===human?'축하합니다!':'다시 도전해 보세요.'):on&&mc>=0?(e.w===mc?'축하합니다!':'새 게임으로 다시 붙어 보세요.'):'')}
+  }else{
+    tt=N[t]+' 차례'+(mode==='ai'||(on&&mc>=0)?' · '+who(t):'');
+    msg=thinking?'컴퓨터가 생각하는 중…':(st.n!==undefined?st.n:hist.length)?(st.n!==undefined?st.n:hist.length)+'수째':(game.startHint?game.startHint(st):'첫 수를 두세요.');
+    if(on){
+      if(mc<0)msg='관전 중이에요.';
+      else if(!net.st.w||!present(net.st[mc===0?'w':'b']))msg='상대를 기다리는 중…';
+      else if(t!==mc)msg='상대가 두는 중…';
+      else msg='내 차례예요.';
+    }
+    const n=game.note?game.note(st):'';if(n)msg=n+' · '+msg;
+  }
+  if(e&&game.note){const n=game.note(st);if(n&&!e.why.includes(n.split(' · ')[0]))msg=n+' · '+msg}
+  $('tText').textContent=tt;$('msg').textContent=msg;$('msg').className='msg'+(win?' win':'');
+  if(on&&net&&mc>=0){chip($('c0'),mc);chip($('c1'),1-mc);$('n0').textContent='나';$('n1').textContent='상대';$('s0').textContent=net.score.me;$('s1').textContent=net.score.op}
+  else{chip($('c0'),0);chip($('c1'),1);
+    $('n0').textContent=mode==='ai'?(human===0?'나':'컴퓨터'):N[0];
+    $('n1').textContent=mode==='ai'?(human===1?'나':'컴퓨터'):N[1];
+    $('s0').textContent=on?'–':sc()[0];$('s1').textContent=on?'–':sc()[1]}
+  $('undo').style.display=on?'none':'';$('reset').style.gridColumn=on?'1 / -1':'';
+  $('reset').disabled=on&&mc<0;
+  $('undo').disabled=thinking||!hist.length||(mode==='ai'&&!replayHasHuman());
+  $('aiOpts').style.display=mode==='ai'?'':'none';
+  $('onOpts').style.display=on?'':'none';
+  $('lobby').style.display=on&&!net?'':'none';$('inRoom').style.display=on&&net?'':'none';
+  $('side0').textContent=N[0]+' (먼저)';$('side1').textContent=N[1]+' (나중)';
+  // 게임별 추가 버튼
+  const ex=$('extra');ex.textContent='';
+  for(const x of (typeof game.extra==='function'?game.extra(st):game.extra)||[]){const b=document.createElement('button');b.className='btn';b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
+  if(on&&net){
+    $('codeOut').textContent=net.code.toUpperCase();
+    const w=$('who');w.textContent='';
+    const add=(t,c)=>{const s=document.createElement('span');s.textContent=t;if(c)s.className=c;w.appendChild(s)};
+    if(net.conn===false)add('다시 연결하는 중… ','off');
+    if(net.st){
+      if(mc>=0){const o=net.st[mc===0?'w':'b'];add('상대: ');if(o&&present(o)){add('접속 중','on');if($('netMsg').textContent.startsWith('친구에게')||$('netMsg').textContent.startsWith('방장에게'))netMsg('')}else add(o?'나갔어요':'아직 안 들어왔어요','off')}
+      const sp=net.peers.filter(p=>!seated(net.st,p.peer)).length;
+      if(mc<0)add('관전 중');else if(sp)add(' · 관전 '+sp+'명');
+    }
+  }
+  for(const [seg,val] of [['modeSeg',mode],['sideSeg',String(human)],['lvSeg',level]])for(const b of $(seg).children)b.setAttribute('aria-pressed',b.dataset.v===val);
+}
+function replayHasHuman(){let s=game.init();for(const m of hist){if(game.turn(s)===human)return true;s=game.play(s,m)}return false}
+
+function selectGame(id){
+  const g=GAMES.find(x=>x.id===id)||GAMES[0];
+  if(net)leaveRoom(true);
+  cancelAI();hidePromo();
+  game=g;hover=-1;
+  for(const a of $('tabs').children)a.setAttribute('aria-current',a.dataset.id===g.id?'page':'false');
+  $('blurb').textContent=g.blurb;
+  const ul=$('rules');ul.textContent='';for(const r of g.rules){const li=document.createElement('li');li.textContent=r;ul.appendChild(li)}
+  box.style.setProperty('--ar',g.aspect);
+  document.title=g.name+' · 보드게임 모음';
+  if(mode==='online')netMsg('');
+  hist=[];st=g.init();refresh();layout();maybeAI();
+}
+$('tabs').innerHTML=GAMES.map(g=>`<a href="#${g.id}" data-id="${g.id}">${g.name}</a>`).join('');
+window.addEventListener('hashchange',()=>selectGame(location.hash.slice(1)));
+
+// ---- 승격 고르기 ----
+function showPromo(cand){
+  hidePromo();
+  const d=document.createElement('div');d.id='promo';d.setAttribute('role','dialog');d.setAttribute('aria-label','승격할 말 고르기');
+  const t=document.createElement('p');t.textContent='무엇으로 승격할까요?';d.appendChild(t);
+  for(const m of cand){const b=document.createElement('button');b.className='btn';b.textContent=game.moveLabel?game.moveLabel(m):String(m);b.onclick=()=>{hidePromo();if(canMove()&&legalNow.includes(m))doMove(m)};d.appendChild(b)}
+  const x=document.createElement('button');x.className='btn';x.textContent='취소';x.onclick=()=>{hidePromo();sel=-1;draw()};d.appendChild(x);
+  box.appendChild(d);d.querySelector('button').focus();
+}
+function hidePromo(){const d=document.getElementById('promo');if(d)d.remove()}
+
+// ---- 입력 ----
+const pt=e=>{const r=cv.getBoundingClientRect();return game.hit(e.clientX-r.left,e.clientY-r.top,W,H,flipView())};
+cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const h=pt(e);if(h!==hover){hover=h;if(game.input==='place')draw()}});
+cv.addEventListener('pointerleave',()=>{hover=-1;draw()});
+cv.addEventListener('click',e=>{
+  if(!canMove())return;
+  const c=pt(e);if(c<0)return;
+  if(game.input==='place'){if(legalNow.includes(c))doMove(c);return}
+  if(game.direct){const d=game.direct(c).find(x=>legalNow.includes(x));if(d!==undefined){sel=-1;hidePromo();doMove(d);return}}
+  if(sel>=0){
+    const cand=legalNow.filter(m=>m>=0&&m%10000===sel*100+c);
+    if(cand.length===1){doMove(cand[0]);return}
+    if(cand.length>1){showPromo(cand);return}
+  }
+  hidePromo();
+  sel=legalNow.some(m=>m>=0&&Math.floor((m%10000)/100)===c)?c:-1;draw();
+});
+$('reset').addEventListener('click',reset);
+$('undo').addEventListener('click',undo);
+const seg=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){fn(b.dataset.v);save();reset()}});
+seg('modeSeg',v=>{if(v!=='online'&&net)leaveRoom(true);if(v==='online'&&mode!=='online')netMsg('');mode=v});
+seg('sideSeg',v=>human=+v);
+seg('lvSeg',v=>level=v);
+$('mk').addEventListener('click',()=>joinRoom(newCode(),true));
+$('joinF').addEventListener('submit',e=>{e.preventDefault();const c=$('codeIn').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<3){netMsg('코드 4자리를 입력해 주세요.');return}joinRoom(c,false)});
+$('leave').addEventListener('click',()=>leaveRoom(false));
+$('cp').addEventListener('click',()=>{if(!net)return;const t=net.code.toUpperCase();navigator.clipboard.writeText(t).then(()=>{$('cp').textContent='복사됨';setTimeout(()=>$('cp').textContent='복사',1500)}).catch(()=>netMsg('복사가 막혀 있어요. 코드를 직접 알려 주세요: '+t))});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();undo()}});
+if(document.fonts)document.fonts.ready.then(draw);
+
+selectGame(location.hash.slice(1));
+}
