@@ -115,6 +115,82 @@ function codeRoom(R,key){
     leave:async()=>{subs.forEach(u=>{try{u()}catch(e){}});await R.presence({bg:null}).catch(()=>{})}
   };
 }
+// 중계 서버(MQTT over WSS)로 주고받기: 휴대폰 데이터·공유기 뒤에서도 연결됨
+const BROKERS=(typeof window!=='undefined'&&window.BG_BROKERS)||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
+  const te=new TextEncoder(),td=new TextDecoder();
+  const str=x=>{const b=te.encode(x);return [b.length>>8,b.length&255,...b]};
+  const len=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;o.push(d)}while(n);return o};
+  const pkt=(h,body)=>new Uint8Array([h,...len(body.length),...body]);
+  let ws;try{ws=new WebSocket(url,['mqtt'])}catch(e){rej(e);return}
+  ws.binaryType='arraybuffer';let buf=new Uint8Array(0),ok=false,ping=0;const MH=[],CL=[];
+  const to=setTimeout(()=>{if(!ok){try{ws.close()}catch(e){}rej(new Error('timeout'))}},6000);
+  const send=a=>{if(ws.readyState===1)ws.send(a)};
+  ws.onopen=()=>{
+    const wb=te.encode(will);
+    send(pkt(0x10,[...str('MQTT'),4,0x02|0x04,0,30,...str(cid),...str(topic),wb.length>>8,wb.length&255,...wb]));
+  };
+  ws.onmessage=e=>{
+    const a=new Uint8Array(e.data),nb=new Uint8Array(buf.length+a.length);nb.set(buf);nb.set(a,buf.length);buf=nb;
+    for(;;){
+      if(buf.length<2)break;let m=1,n=0,i=1,d;
+      do{if(i>=buf.length)return;d=buf[i++];n+=(d&127)*m;m*=128}while(d&128);
+      if(buf.length<i+n)break;
+      const t=buf[0]>>4,q=(buf[0]>>1)&3,body=buf.slice(i,i+n);buf=buf.slice(i+n);
+      if(t===2){if(body[1]!==0){rej(new Error('refused'));try{ws.close()}catch(x){}return}
+        ok=true;clearTimeout(to);send(pkt(0x82,[0,1,...str(topic),0]));ping=setInterval(()=>send(new Uint8Array([0xC0,0])),20000);res(api)}
+      else if(t===3){const tl=(body[0]<<8)|body[1];let p=2+tl+(q?2:0);try{MH.forEach(h=>h(td.decode(body.slice(p))))}catch(x){}}
+    }
+  };
+  ws.onerror=()=>{};
+  ws.onclose=()=>{clearInterval(ping);clearTimeout(to);if(!ok)rej(new Error('closed'));else CL.forEach(h=>h())};
+  const api={
+    pub:x=>send(pkt(0x30,[...str(topic),...te.encode(x)])),
+    onMsg:h=>MH.push(h),onClose:h=>CL.push(h),
+    open:()=>ws.readyState===1,
+    end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
+  };
+})}
+function mqttRoom(key){return new Promise(async(res,rej)=>{
+  const me='p'+newCode()+newCode(),topic='bgk7/'+key;
+  const L=[],PH=[],CH=[],seen=new Map();let cli=null,alive=true,hb=0,bi=0;
+  const plist=()=>[{peer:me,sameTab:true,kind:'viewer'},...[...seen.keys()].map(id=>({peer:id,sameTab:false,kind:'viewer'}))];
+  const fireP=j=>{const ps=plist();PH.forEach(h=>h({peers:ps,joined:j}))};
+  const hi=()=>{if(cli)cli.pub(JSON.stringify({k:'hi',from:me}))};
+  function onMsg(txt){
+    let d;try{d=JSON.parse(txt)}catch(e){return}
+    if(!d||typeof d!=='object'||typeof d.from!=='string'||d.from===me||d.from.length>40)return;
+    if(d.k==='bye'){if(seen.delete(d.from))fireP([]);return}
+    const isNew=!seen.has(d.from);seen.set(d.from,Date.now());
+    if(isNew){fireP([{peer:d.from}]);hi()}
+    if(d.k==='s')L.forEach(h=>h({data:d.data,peer:d.from,sameTab:false}));
+  }
+  async function connect(){
+    for(let k=0;k<BROKERS.length&&alive;k++){
+      const url=BROKERS[(bi+k)%BROKERS.length];
+      try{const c=await mqttConnect(url,me+'-'+Date.now()%100000,topic,JSON.stringify({k:'bye',from:me}));
+        if(!alive){c.end();return true}
+        bi=(bi+k)%BROKERS.length;cli=c;c.onMsg(onMsg);
+        c.onClose(()=>{if(cli===c)cli=null;CH.forEach(h=>h(false));if(alive)setTimeout(connect,1500)});
+        CH.forEach(h=>h(true));hi();return true}catch(e){}
+    }
+    if(alive&&opened)setTimeout(connect,4000);
+    return false;
+  }
+  let opened=false;
+  if(!await connect()){rej({type:'relay'});return}
+  opened=true;
+  hb=setInterval(()=>{hi();const now=Date.now();let gone=false;for(const [id,t] of seen)if(now-t>11000){seen.delete(id);gone=true}if(gone)fireP([])},3000);
+  res({
+    on:(t,h)=>{L.push(h);return()=>{}},
+    emit:(t,d)=>{if(cli)cli.pub(JSON.stringify({k:'s',from:me,data:d}));return Promise.resolve()},
+    onPeers:h=>{PH.push(h);setTimeout(()=>h({peers:plist(),joined:plist()}));return()=>{}},
+    onConnection:h=>{CH.push(h);setTimeout(()=>h(!!cli));return()=>{}},
+    onError:()=>{},
+    ready:()=>{},
+    leave:async()=>{alive=false;clearInterval(hb);if(cli){cli.pub(JSON.stringify({k:'bye',from:me}));const c=cli;cli=null;setTimeout(()=>c.end(),100)}}
+  });
+})}
 function peerRoom(key,create){return new Promise((res,rej)=>{
   if(typeof Peer!=='function'){rej({type:'nolib'});return}
   const L=[],PH=[],CH=[],conns=new Map();let me=null,alive=true,opened=false,errH=null;
@@ -195,7 +271,8 @@ async function joinRoom(code,create){
   const gid=game.id;
   let nr=null;const R=await getRoom();
   if(R)nr=codeRoom(R,gid+'-'+code);
-  else for(let i=0;i<4&&!nr;i++){
+  if(!nr){try{nr=await mqttRoom(gid+'-'+code)}catch(e){nr=null}}
+  if(!nr)for(let i=0;i<4&&!nr;i++){
     try{nr=await peerRoom(gid+'-'+code,create)}
     catch(e){
       if(create&&e&&e.type==='unavailable-id'){code=newCode();continue}
