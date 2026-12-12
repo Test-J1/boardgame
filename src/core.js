@@ -28,7 +28,7 @@ function draw(){
   if(!W||!st)return;
   ctx.clearRect(0,0,W,H);
   const targets=sel>=0?[...new Set(legalNow.filter(m=>m>=0&&Math.floor((m%10000)/100)===sel).map(m=>m%100))]:[];
-  game.draw(ctx,W,H,st,{sel,targets,hover,flip:flipView(),legal:legalNow,canMove:canMove()});
+  game.draw(ctx,W,H,st,{sel,targets,hover,flip:flipView(),legal:legalNow,canMove:canMove(),me:myColor()});
 }
 
 function afterMove(local){
@@ -151,7 +151,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1212d';
+const BUILD='v1212e';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -298,6 +298,7 @@ async function joinRoom(code,create){
   n.timer=setInterval(()=>{if(net===n&&n.st&&myColor()>=0){send();fixSeats()}},4000);
   if(create)setTimeout(()=>{if(net===n&&!n.st)initGame()},300);
   else setTimeout(()=>{if(net===n&&!n.st)netMsg('방을 찾지 못했어요. 코드와 게임 종류가 맞는지, 방장이 페이지를 열어 두었는지 확인해 주세요. 찾으면 바로 이어져요.'+(nr.info?' ('+nr.info()+')':''))},12000);
+  lbPing();lbRender();
   hist=[];st=game.init();
   netMsg((create?'친구에게 방 코드를 알려 주세요. 같은 게임 탭에서 입장해야 해요.':'방장에게 연결하는 중…')+(nr.info?' ('+nr.info()+')':''));
   refresh();
@@ -307,6 +308,7 @@ async function leaveRoom(quiet){
   const n=net;net=null;clearInterval(n.timer);
   try{await n.nr.leave()}catch(e){}
   if(!quiet){netMsg('');reset()}
+  setTimeout(()=>{lbPing();lbRender()});
 }
 function netNewGame(){
   const s=net.st,g=Math.max(Date.now(),s.g+1);
@@ -382,6 +384,7 @@ function selectGame(id){
   document.title=g.name+' · 보드게임 모음';
   if(mode==='online')netMsg('');
   hist=[];st=g.init();refresh();layout();maybeAI();
+  if(typeof LB!=='undefined'&&LB){lbPing();lbRender()}
 }
 $('tabs').innerHTML=GAMES.map(g=>`<a href="#${g.id}" data-id="${g.id}">${g.name}</a>`).join('');
 window.addEventListener('hashchange',()=>selectGame(location.hash.slice(1)));
@@ -397,6 +400,88 @@ function showPromo(cand){
 }
 function hidePromo(){const d=document.getElementById('promo');if(d)d.remove()}
 
+
+// ---- 온라인 대기실: 접속한 사람 목록, 대전 신청 (중계 서버) ----
+function relayBus(topic,will,onMsg,onChange){
+  const cl=new Map();let alive=true;
+  function one(url,wait){
+    if(!alive)return;
+    mqttConnect(url,'l'+newCode()+newCode(),topic,will).then(c=>{
+      if(!alive){c.end();return}
+      cl.set(url,c);c.onMsg(onMsg);onChange();
+      c.onClose(()=>{if(cl.get(url)===c)cl.delete(url);onChange();setTimeout(()=>one(url,4000),1500)});
+    }).catch(()=>setTimeout(()=>one(url,Math.min(wait*2,30000)),wait));
+  }
+  BROKERS.forEach(u=>one(u,4000));
+  return {pub:o=>{const x=JSON.stringify(o);for(const c of cl.values())c.pub(x)},size:()=>cl.size,
+    close:()=>{alive=false;const cs=[...cl.values()];cl.clear();setTimeout(()=>cs.forEach(c=>c.end()),150)}};
+}
+let LB=null;
+const lbName=()=>{let n='';try{n=localStorage.getItem('bg-nick')||''}catch(e){}if(!n){n='손님'+(1000+Math.floor(Math.random()*9000));try{localStorage.setItem('bg-nick',n)}catch(e){}}return n};
+const cleanName=x=>typeof x==='string'?x.replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,12):'';
+const gname=id=>{const g=GAMES.find(x=>x.id===id);return g?g.name:''};
+function lbPing(){if(LB)LB.bus.pub({k:'here',id:LB.id,name:lbName(),gid:game.id,busy:!!net})}
+async function lobbyStart(){
+  if(LB||mode!=='online')return;
+  const R=await getRoom();if(R||mode!=='online'||LB)return;
+  const id='u'+newCode()+newCode();
+  LB={id,people:new Map(),pin:null,pout:null,hb:0,bus:null};
+  LB.bus=relayBus('bgk7/lobby',JSON.stringify({k:'bye',id}),onLobby,()=>{lbRender();lbPing()});
+  LB.hb=setInterval(()=>{lbPing();const now=Date.now();let ch=false;for(const [k,p] of LB.people)if(now-p.t>13000){LB.people.delete(k);ch=true}if(ch)lbRender()},4000);
+  $('nick').value=lbName();$('people').style.display='';lbRender();
+}
+function lobbyStop(){
+  if(!LB)return;const L=LB;LB=null;clearInterval(L.hb);
+  if(L.pout)L.bus.pub({k:'cancel',id:L.id,to:L.pout.to,rid:L.pout.rid});
+  L.bus.pub({k:'bye',id:L.id});L.bus.close();
+  $('people').style.display='none';$('reqBox').style.display='none';$('outBox').style.display='none';
+}
+function lbRender(){
+  if(!LB)return;const ul=$('plist');ul.textContent='';
+  $('plistHead').textContent=LB.bus.size()?'지금 접속한 사람 · 눌러서 대전 신청':'대기실에 연결하는 중…';
+  const ps=[...LB.people.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name));
+  if(!ps.length){const li=document.createElement('li');li.className='empty';li.textContent=LB.bus.size()?'아직 아무도 없어요. 친구가 이 페이지에서 온라인을 누르면 여기에 보여요.':'잠시만 기다려 주세요.';ul.appendChild(li);return}
+  for(const [pid,p] of ps){
+    const li=document.createElement('li'),sp=document.createElement('span'),b=document.createElement('b'),sm=document.createElement('small'),bt=document.createElement('button');
+    b.textContent=p.name;b.style.fontWeight='400';sm.textContent=(gname(p.gid)||'')+(p.busy?' · 대국 중':' · 기다리는 중');
+    sp.append(b,sm);bt.className='btn';bt.textContent=game.name+' 신청';bt.disabled=p.busy||!!LB.pout||!!LB.pin;
+    bt.onclick=()=>lbRequest(pid);li.append(sp,bt);ul.appendChild(li);
+  }
+}
+function lbRequest(pid){
+  if(!LB||LB.pout||net)return;const p=LB.people.get(pid);if(!p)return;
+  const o={rid:newCode(),to:pid,name:p.name,gid:game.id,code:newCode()};
+  o.timer=setTimeout(()=>{if(LB&&LB.pout===o){LB.pout=null;$('outBox').style.display='none';netMsg(o.name+'님이 응답하지 않았어요.');lbRender()}},35000);
+  LB.pout=o;LB.bus.pub({k:'req',id:LB.id,to:pid,name:lbName(),gid:o.gid,code:o.code,rid:o.rid});
+  $('outText').textContent=`${p.name}님에게 ${game.name} 대전을 신청했어요. 기다리는 중…`;$('outBox').style.display='';netMsg('');lbRender();
+}
+function lbAnswer(ok){
+  if(!LB||!LB.pin)return;const q=LB.pin;LB.pin=null;clearTimeout(q.timer);$('reqBox').style.display='none';
+  LB.bus.pub({k:'ans',id:LB.id,to:q.from,rid:q.rid,ok});lbRender();
+  if(!ok)return;
+  if(game.id!==q.gid){history.replaceState(null,'','#'+q.gid);selectGame(q.gid)}
+  joinRoom(q.code,false);
+}
+function onLobby(txt){
+  if(!LB)return;let d;try{d=JSON.parse(txt)}catch(e){return}
+  if(!d||typeof d!=='object'||typeof d.id!=='string'||d.id.length>40||d.id===LB.id)return;
+  if(d.k==='bye'){if(LB.people.delete(d.id))lbRender();if(LB.pout&&LB.pout.to===d.id){clearTimeout(LB.pout.timer);LB.pout=null;$('outBox').style.display='none';netMsg('상대가 나갔어요.');lbRender()}return}
+  if(d.k==='here'){const name=cleanName(d.name);if(!name||!GAMES.some(g=>g.id===d.gid))return;
+    const isNew=!LB.people.has(d.id);LB.people.set(d.id,{name,gid:d.gid,busy:!!d.busy,t:Date.now()});if(isNew)lbPing();lbRender();return}
+  if(d.to!==LB.id||typeof d.rid!=='string')return;
+  if(d.k==='req'){
+    const name=cleanName(d.name);if(!name||!GAMES.some(g=>g.id===d.gid)||typeof d.code!=='string'||!/^[a-z0-9]{4}$/.test(d.code))return;
+    if(LB.pin&&LB.pin.rid===d.rid)return;
+    if(net||LB.pin||LB.pout){LB.bus.pub({k:'ans',id:LB.id,to:d.id,rid:d.rid,ok:false,busy:true});return}
+    const q={rid:d.rid,from:d.id,name,gid:d.gid,code:d.code};
+    q.timer=setTimeout(()=>{if(LB&&LB.pin===q)lbAnswer(false)},30000);
+    LB.pin=q;$('reqText').textContent=`${name}님이 ${gname(d.gid)} 대전을 신청했어요.`;$('reqBox').style.display='';lbRender();return}
+  if(d.k==='cancel'){if(LB.pin&&LB.pin.rid===d.rid){clearTimeout(LB.pin.timer);LB.pin=null;$('reqBox').style.display='none';netMsg('상대가 신청을 취소했어요.');lbRender()}return}
+  if(d.k==='ans'){const o=LB.pout;if(!o||o.rid!==d.rid)return;clearTimeout(o.timer);LB.pout=null;$('outBox').style.display='none';
+    if(!d.ok){netMsg(d.busy?o.name+'님은 지금 다른 대국 중이에요.':o.name+'님이 거절했어요.');lbRender();return}
+    if(game.id!==o.gid){history.replaceState(null,'','#'+o.gid);selectGame(o.gid)}
+    joinRoom(o.code,true);}
+}
 // ---- 입력 ----
 const pt=e=>{const r=cv.getBoundingClientRect();return game.hit(e.clientX-r.left,e.clientY-r.top,W,H,flipView())};
 cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const h=pt(e);if(h!==hover){hover=h;if(game.input==='place')draw()}});
@@ -405,6 +490,7 @@ cv.addEventListener('click',e=>{
   if(!canMove())return;
   const c=pt(e);if(c<0)return;
   if(game.input==='place'){if(legalNow.includes(c))doMove(c);return}
+  if(game.input==='custom'){const m=game.tap(c,st,legalNow);if(m!==null&&m!==undefined&&legalNow.includes(m))doMove(m);else draw();return}
   if(game.direct){const d=game.direct(c).find(x=>legalNow.includes(x));if(d!==undefined){sel=-1;hidePromo();doMove(d);return}}
   if(sel>=0){
     const cand=legalNow.filter(m=>m>=0&&m%10000===sel*100+c);
@@ -417,12 +503,16 @@ cv.addEventListener('click',e=>{
 $('reset').addEventListener('click',reset);
 $('undo').addEventListener('click',undo);
 const seg=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){fn(b.dataset.v);save();reset()}});
-seg('modeSeg',v=>{if(v!=='online'&&net)leaveRoom(true);if(v==='online'&&mode!=='online')netMsg('');mode=v});
+seg('modeSeg',v=>{if(v!=='online'&&net)leaveRoom(true);if(v==='online'&&mode!=='online')netMsg('');mode=v;if(v==='online')lobbyStart();else lobbyStop()});
 seg('sideSeg',v=>human=+v);
 seg('lvSeg',v=>level=v);
 $('mk').addEventListener('click',()=>joinRoom(newCode(),true));
 $('joinF').addEventListener('submit',e=>{e.preventDefault();const c=$('codeIn').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<3){netMsg('코드 4자리를 입력해 주세요.');return}joinRoom(c,false)});
 $('leave').addEventListener('click',()=>leaveRoom(false));
+$('reqYes').addEventListener('click',()=>lbAnswer(true));
+$('reqNo').addEventListener('click',()=>lbAnswer(false));
+$('outCancel').addEventListener('click',()=>{if(!LB||!LB.pout)return;const o=LB.pout;clearTimeout(o.timer);LB.pout=null;LB.bus.pub({k:'cancel',id:LB.id,to:o.to,rid:o.rid});$('outBox').style.display='none';lbRender()});
+$('nick').addEventListener('input',()=>{const n=cleanName($('nick').value);if(n){try{localStorage.setItem('bg-nick',n)}catch(e){}clearTimeout(window._nk);window._nk=setTimeout(lbPing,500)}});
 $('cp').addEventListener('click',()=>{if(!net)return;const t=net.code.toUpperCase();navigator.clipboard.writeText(t).then(()=>{$('cp').textContent='복사됨';setTimeout(()=>$('cp').textContent='복사',1500)}).catch(()=>netMsg('복사가 막혀 있어요. 코드를 직접 알려 주세요: '+t))});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();undo()}});
 if(document.fonts)document.fonts.ready.then(draw);

@@ -59,6 +59,17 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .row input{flex:1;min-height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:var(--ink);font:400 20px "Do Hyeon",sans-serif;letter-spacing:.2em;text-transform:uppercase;padding:0 12px;text-align:center}
 .row input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .row .btn{padding:0 16px}
+.req{background:rgba(255,210,122,.14);border:1px solid rgba(255,210,122,.55);border-radius:12px;padding:12px;margin-bottom:12px}
+.req p{margin:0 0 10px;font-size:15px;line-height:1.45}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nickrow{display:flex;gap:10px;align-items:center;margin-bottom:10px;font-size:14px;color:var(--mute)}
+.nickrow input{flex:1;min-width:0;font:inherit;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:9px 12px}
+#plist{list-style:none;margin:0 0 6px;padding:0;max-height:230px;overflow:auto}
+#plist li{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;background:rgba(0,0,0,.22);border-radius:10px;margin-bottom:6px}
+#plist li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plist li small{display:block;color:var(--mute);font-size:12px}
+#plist li.empty{color:var(--mute);font-size:13px;display:block}
+#plist .btn{padding:8px 12px;min-height:36px}
 .or{font-size:13px;color:var(--mute);text-align:center;margin:4px 0 10px}
 .code{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);border-radius:10px;padding:8px 8px 8px 14px;margin-bottom:10px}
 .code span{font-size:13px;color:var(--mute)}
@@ -110,7 +121,15 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
       </div>
     </div>
     <div id="onOpts" style="display:none">
+      <div class="req" id="reqBox" style="display:none"><p id="reqText"></p><div class="row2"><button class="btn main" id="reqYes">수락</button><button class="btn" id="reqNo">거절</button></div></div>
+      <div class="req" id="outBox" style="display:none"><p id="outText"></p><button class="btn" id="outCancel" style="width:100%">신청 취소</button></div>
       <div id="lobby">
+        <div id="people" style="display:none">
+          <div class="nickrow"><label for="nick">내 이름</label><input id="nick" maxlength="12" autocomplete="off"></div>
+          <p class="or" id="plistHead">지금 접속한 사람 · 눌러서 대전 신청</p>
+          <ul id="plist"></ul>
+          <p class="or">또는 방 코드로</p>
+        </div>
         <button class="btn main" id="mk" style="width:100%;margin-bottom:10px">방 만들기</button>
         <p class="or">또는 친구에게 받은 코드로 입장</p>
         <form class="row" id="joinF"><input id="codeIn" maxlength="4" autocomplete="off" placeholder="코드" aria-label="방 코드"><button class="btn" type="submit">입장</button></form>
