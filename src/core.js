@@ -151,12 +151,16 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-function mqttRoom(key){return new Promise(async(res,rej)=>{
+const BUILD='v1212d';
+// 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
+function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
-  const L=[],PH=[],CH=[],seen=new Map();let cli=null,alive=true,hb=0,bi=0;
+  const L=[],PH=[],CH=[],seen=new Map(),cl=new Map();let alive=true,hb=0,settled=false,tried=0;
   const plist=()=>[{peer:me,sameTab:true,kind:'viewer'},...[...seen.keys()].map(id=>({peer:id,sameTab:false,kind:'viewer'}))];
   const fireP=j=>{const ps=plist();PH.forEach(h=>h({peers:ps,joined:j}))};
-  const hi=()=>{if(cli)cli.pub(JSON.stringify({k:'hi',from:me}))};
+  const fireC=()=>CH.forEach(h=>h(cl.size>0));
+  const pub=o=>{const x=JSON.stringify(o);for(const c of cl.values())c.pub(x)};
+  const hi=()=>pub({k:'hi',from:me});
   function onMsg(txt){
     let d;try{d=JSON.parse(txt)}catch(e){return}
     if(!d||typeof d!=='object'||typeof d.from!=='string'||d.from===me||d.from.length>40)return;
@@ -165,31 +169,31 @@ function mqttRoom(key){return new Promise(async(res,rej)=>{
     if(isNew){fireP([{peer:d.from}]);hi()}
     if(d.k==='s')L.forEach(h=>h({data:d.data,peer:d.from,sameTab:false}));
   }
-  async function connect(){
-    for(let k=0;k<BROKERS.length&&alive;k++){
-      const url=BROKERS[(bi+k)%BROKERS.length];
-      try{const c=await mqttConnect(url,me+'-'+Date.now()%100000,topic,JSON.stringify({k:'bye',from:me}));
-        if(!alive){c.end();return true}
-        bi=(bi+k)%BROKERS.length;cli=c;c.onMsg(onMsg);
-        c.onClose(()=>{if(cli===c)cli=null;CH.forEach(h=>h(false));if(alive)setTimeout(connect,1500)});
-        CH.forEach(h=>h(true));hi();return true}catch(e){}
-    }
-    if(alive&&opened)setTimeout(connect,4000);
-    return false;
-  }
-  let opened=false;
-  if(!await connect()){rej({type:'relay'});return}
-  opened=true;
-  hb=setInterval(()=>{hi();const now=Date.now();let gone=false;for(const [id,t] of seen)if(now-t>11000){seen.delete(id);gone=true}if(gone)fireP([])},3000);
-  res({
+  const api={
     on:(t,h)=>{L.push(h);return()=>{}},
-    emit:(t,d)=>{if(cli)cli.pub(JSON.stringify({k:'s',from:me,data:d}));return Promise.resolve()},
+    emit:(t,d)=>{pub({k:'s',from:me,data:d});return Promise.resolve()},
     onPeers:h=>{PH.push(h);setTimeout(()=>h({peers:plist(),joined:plist()}));return()=>{}},
-    onConnection:h=>{CH.push(h);setTimeout(()=>h(!!cli));return()=>{}},
+    onConnection:h=>{CH.push(h);setTimeout(()=>h(cl.size>0));return()=>{}},
     onError:()=>{},
     ready:()=>{},
-    leave:async()=>{alive=false;clearInterval(hb);if(cli){cli.pub(JSON.stringify({k:'bye',from:me}));const c=cli;cli=null;setTimeout(()=>c.end(),100)}}
-  });
+    info:()=>`중계 ${cl.size}/${BROKERS.length} · ${BUILD}`,
+    leave:async()=>{alive=false;clearInterval(hb);pub({k:'bye',from:me});const cs=[...cl.values()];cl.clear();setTimeout(()=>cs.forEach(c=>c.end()),150)}
+  };
+  function one(url,wait){
+    if(!alive)return;
+    mqttConnect(url,me+'-'+(Date.now()%100000),topic,JSON.stringify({k:'bye',from:me})).then(c=>{
+      if(!alive){c.end();return}
+      cl.set(url,c);c.onMsg(onMsg);
+      c.onClose(()=>{if(cl.get(url)===c)cl.delete(url);fireC();setTimeout(()=>one(url,3000),1500)});
+      fireC();hi();
+      if(!settled){settled=true;res(api)}
+    }).catch(()=>{
+      if(!settled&&++tried===BROKERS.length){settled=true;alive=false;rej({type:'relay'});return}
+      setTimeout(()=>one(url,Math.min(wait*2,30000)),wait);
+    });
+  }
+  BROKERS.forEach(u=>one(u,4000));
+  hb=setInterval(()=>{hi();const now=Date.now();let gone=false;for(const [id,t] of seen)if(now-t>11000){seen.delete(id);gone=true}if(gone)fireP([])},3000);
 })}
 function peerRoom(key,create){return new Promise((res,rej)=>{
   if(typeof Peer!=='function'){rej({type:'nolib'});return}
@@ -258,6 +262,7 @@ function onState(msg){
   else if(s.g===cur.g&&seated(cur,msg.peer)&&s.m.length>=cur.m.length&&prefix(cur.m,s.m)&&(s.m.length>cur.m.length||s.b!==cur.b||s.w!==cur.w))ok=true;
   if(!ok||!validList(s.m))return;
   net.st=s;applyNet();fixSeats();
+  if($('netMsg').textContent.startsWith('방을 찾지')||$('netMsg').textContent.startsWith('방장에게'))netMsg('');
 }
 function initGame(){
   if(!net||net.st)return;
@@ -292,9 +297,9 @@ async function joinRoom(code,create){
   nr.ready();
   n.timer=setInterval(()=>{if(net===n&&n.st&&myColor()>=0){send();fixSeats()}},4000);
   if(create)setTimeout(()=>{if(net===n&&!n.st)initGame()},300);
-  else setTimeout(()=>{if(net===n&&!n.st)netMsg('방을 찾지 못했어요. 코드와 게임 종류가 맞는지, 방장이 페이지를 열어 두었는지 확인해 주세요.')},8000);
+  else setTimeout(()=>{if(net===n&&!n.st)netMsg('방을 찾지 못했어요. 코드와 게임 종류가 맞는지, 방장이 페이지를 열어 두었는지 확인해 주세요. 찾으면 바로 이어져요.'+(nr.info?' ('+nr.info()+')':''))},12000);
   hist=[];st=game.init();
-  netMsg(create?'친구에게 방 코드를 알려 주세요. 같은 게임 탭에서 입장해야 해요.':'방장에게 연결하는 중…');
+  netMsg((create?'친구에게 방 코드를 알려 주세요. 같은 게임 탭에서 입장해야 해요.':'방장에게 연결하는 중…')+(nr.info?' ('+nr.info()+')':''));
   refresh();
 }
 async function leaveRoom(quiet){
