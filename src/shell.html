@@ -28,6 +28,10 @@ h1{font:400 clamp(30px,4.4vw,42px)/1.05 "Do Hyeon",sans-serif;margin:0}
 .tabs a:focus-visible{outline:3px solid #ffd27a}
 .wrap{max-width:1180px;margin:0 auto;padding:clamp(12px,2vw,24px) max(4vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,3vw,36px);align-items:start}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.below{display:none;gap:10px;width:100%;max-width:min(760px,calc((100vh - 240px) * var(--ar,1)));margin:14px auto 0}
+.hasBelow .below{display:flex}
+.hasBelow .boardBox{max-width:min(760px,calc((100vh - 240px) * var(--ar,1)))}
+.below .btn{flex:1;min-height:50px;font-size:18px}
 .boardBox{position:relative;width:100%;max-width:min(760px,calc((100vh - 170px) * var(--ar,1)));aspect-ratio:var(--ar,1);margin:0 auto;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 22px 40px rgba(0,0,0,.45),0 6px 12px rgba(0,0,0,.3)}
 canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;cursor:pointer;touch-action:manipulation}
 .panel{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:20px}
@@ -93,6 +97,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
   <main>
     <p class="sub" id="blurb"></p>
     <div class="boardBox" id="box"><canvas id="cv" aria-label="게임판"></canvas></div>
+    <div class="below" id="extraBelow"></div>
   </main>
   <aside class="panel">
     <div class="turn"><span class="chip" id="tChip"></span><span id="tText"></span></div>

@@ -151,7 +151,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1212e';
+const BUILD='v1212f';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -355,8 +355,9 @@ function ui(){
   $('lobby').style.display=on&&!net?'':'none';$('inRoom').style.display=on&&net?'':'none';
   $('side0').textContent=N[0]+' (먼저)';$('side1').textContent=N[1]+' (나중)';
   // 게임별 추가 버튼
-  const ex=$('extra');ex.textContent='';
-  for(const x of (typeof game.extra==='function'?game.extra(st):game.extra)||[]){const b=document.createElement('button');b.className='btn';b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
+  $('extra').textContent='';$('extraBelow').textContent='';document.body.classList.toggle('hasBelow',!!game.extraBelow);
+  const ex=game.extraBelow?$('extraBelow'):$('extra');
+  for(const x of (typeof game.extra==='function'?game.extra(st):game.extra)||[]){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
   if(on&&net){
     $('codeOut').textContent=net.code.toUpperCase();
     const w=$('who');w.textContent='';

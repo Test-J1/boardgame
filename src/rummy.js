@@ -263,14 +263,14 @@ function tile(ctx,r,id,opt){
 GAMES.push({
   id:'rummy',name:'타일 러미',blurb:'숫자 타일을 같은 숫자 모음이나 같은 색 연속으로 내려놓아, 먼저 다 내면 이기는 러미 놀이(국제 규칙).',
   rules:['타일은 1~13 네 가지 색 두 벌과 조커 2장, 모두 106장입니다. 각자 14장씩 받고 시작합니다.','묶음은 두 가지예요. 같은 숫자 다른 색 3~4장(그룹), 같은 색 연속 숫자 3장 이상(런). 조커는 아무 타일 대신 쓸 수 있어요.','처음 내려놓을 때(첫 등록)는 내 타일로만 만든 묶음의 숫자 합이 30점 이상이어야 해요. 이때는 탁자 위 묶음을 건드릴 수 없어요.','첫 등록 뒤에는 탁자 위 묶음을 나누고 합치고 옮겨서 내 타일을 붙일 수 있어요. 턴이 끝날 때 탁자의 모든 묶음이 올바라야 합니다.','낼 타일이 없으면 한 장을 가져오고 턴이 넘어갑니다. 먼저 타일을 모두 낸 사람이 이겨요. 더미가 바닥나 둘 다 못 내면 남은 타일 점수가 낮은 쪽이 이깁니다(조커 30점).','조작: 타일을 눌러 고른 뒤, 붙일 묶음의 타일이나 점선 칸(새 묶음)을 누르세요. 이번 턴에 낸 타일은 내 타일 칸을 누르면 돌아옵니다.'],
-  names:['노랑','파랑'],chips:['yellow','blue'],aspect:1.05,input:'custom',
+  names:['노랑','파랑'],chips:['yellow','blue'],aspect:1.05,input:'custom',extraBelow:true,
   init:()=>({dealt:false,t:0,n:0,mv:0,racks:[[],[]],pool:[],table:[],fresh:[],init:[false,false],passes:0,dirty:false,snap:null,done:null,last:-1}),
   turn:s=>s.t,
   moves:gen,play,
   end:s=>s.done||null,
   extra(s){
     if(!s.dealt)return [{label:'타일 나누기',move:DEAL+Math.floor(Math.random()*10000)}];
-    return [{label:'턴 끝내기',move:END},{label:s.pool.length?'한 장 가져오기':'넘기기',move:DRAW},{label:'되돌리기',move:UNDO}];
+    return [{label:'되돌리기',move:UNDO},{label:s.pool.length?'한 장 가져오기':'넘기기',move:DRAW},{label:'턴 끝내기',move:END,main:true}];
   },
   note(s){
     if(!s.dealt)return '';

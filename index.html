@@ -28,6 +28,10 @@ h1{font:400 clamp(30px,4.4vw,42px)/1.05 "Do Hyeon",sans-serif;margin:0}
 .tabs a:focus-visible{outline:3px solid #ffd27a}
 .wrap{max-width:1180px;margin:0 auto;padding:clamp(12px,2vw,24px) max(4vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,3vw,36px);align-items:start}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.below{display:none;gap:10px;width:100%;max-width:min(760px,calc((100vh - 240px) * var(--ar,1)));margin:14px auto 0}
+.hasBelow .below{display:flex}
+.hasBelow .boardBox{max-width:min(760px,calc((100vh - 240px) * var(--ar,1)))}
+.below .btn{flex:1;min-height:50px;font-size:18px}
 .boardBox{position:relative;width:100%;max-width:min(760px,calc((100vh - 170px) * var(--ar,1)));aspect-ratio:var(--ar,1);margin:0 auto;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 22px 40px rgba(0,0,0,.45),0 6px 12px rgba(0,0,0,.3)}
 canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;cursor:pointer;touch-action:manipulation}
 .panel{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:20px}
@@ -93,6 +97,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
   <main>
     <p class="sub" id="blurb"></p>
     <div class="boardBox" id="box"><canvas id="cv" aria-label="게임판"></canvas></div>
+    <div class="below" id="extraBelow"></div>
   </main>
   <aside class="panel">
     <div class="turn"><span class="chip" id="tChip"></span><span id="tText"></span></div>
@@ -1891,14 +1896,14 @@ function tile(ctx,r,id,opt){
 GAMES.push({
   id:'rummy',name:'타일 러미',blurb:'숫자 타일을 같은 숫자 모음이나 같은 색 연속으로 내려놓아, 먼저 다 내면 이기는 러미 놀이(국제 규칙).',
   rules:['타일은 1~13 네 가지 색 두 벌과 조커 2장, 모두 106장입니다. 각자 14장씩 받고 시작합니다.','묶음은 두 가지예요. 같은 숫자 다른 색 3~4장(그룹), 같은 색 연속 숫자 3장 이상(런). 조커는 아무 타일 대신 쓸 수 있어요.','처음 내려놓을 때(첫 등록)는 내 타일로만 만든 묶음의 숫자 합이 30점 이상이어야 해요. 이때는 탁자 위 묶음을 건드릴 수 없어요.','첫 등록 뒤에는 탁자 위 묶음을 나누고 합치고 옮겨서 내 타일을 붙일 수 있어요. 턴이 끝날 때 탁자의 모든 묶음이 올바라야 합니다.','낼 타일이 없으면 한 장을 가져오고 턴이 넘어갑니다. 먼저 타일을 모두 낸 사람이 이겨요. 더미가 바닥나 둘 다 못 내면 남은 타일 점수가 낮은 쪽이 이깁니다(조커 30점).','조작: 타일을 눌러 고른 뒤, 붙일 묶음의 타일이나 점선 칸(새 묶음)을 누르세요. 이번 턴에 낸 타일은 내 타일 칸을 누르면 돌아옵니다.'],
-  names:['노랑','파랑'],chips:['yellow','blue'],aspect:1.05,input:'custom',
+  names:['노랑','파랑'],chips:['yellow','blue'],aspect:1.05,input:'custom',extraBelow:true,
   init:()=>({dealt:false,t:0,n:0,mv:0,racks:[[],[]],pool:[],table:[],fresh:[],init:[false,false],passes:0,dirty:false,snap:null,done:null,last:-1}),
   turn:s=>s.t,
   moves:gen,play,
   end:s=>s.done||null,
   extra(s){
     if(!s.dealt)return [{label:'타일 나누기',move:DEAL+Math.floor(Math.random()*10000)}];
-    return [{label:'턴 끝내기',move:END},{label:s.pool.length?'한 장 가져오기':'넘기기',move:DRAW},{label:'되돌리기',move:UNDO}];
+    return [{label:'되돌리기',move:UNDO},{label:s.pool.length?'한 장 가져오기':'넘기기',move:DRAW},{label:'턴 끝내기',move:END,main:true}];
   },
   note(s){
     if(!s.dealt)return '';
@@ -2105,7 +2110,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1212e';
+const BUILD='v1212f';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -2309,8 +2314,9 @@ function ui(){
   $('lobby').style.display=on&&!net?'':'none';$('inRoom').style.display=on&&net?'':'none';
   $('side0').textContent=N[0]+' (먼저)';$('side1').textContent=N[1]+' (나중)';
   // 게임별 추가 버튼
-  const ex=$('extra');ex.textContent='';
-  for(const x of (typeof game.extra==='function'?game.extra(st):game.extra)||[]){const b=document.createElement('button');b.className='btn';b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
+  $('extra').textContent='';$('extraBelow').textContent='';document.body.classList.toggle('hasBelow',!!game.extraBelow);
+  const ex=game.extraBelow?$('extraBelow'):$('extra');
+  for(const x of (typeof game.extra==='function'?game.extra(st):game.extra)||[]){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
   if(on&&net){
     $('codeOut').textContent=net.code.toUpperCase();
     const w=$('who');w.textContent='';
