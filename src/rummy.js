@@ -263,7 +263,7 @@ function tile(ctx,r,id,opt){
 }
 GAMES.push({
   id:'rummy',name:'타일 러미',blurb:'숫자 타일을 같은 숫자 모음이나 같은 색 연속으로 내려놓아, 먼저 다 내면 이기는 러미 놀이(국제 규칙).',
-  rules:['타일은 1~13 네 가지 색 두 벌과 조커 2장, 모두 106장입니다. 각자 14장씩 받고 시작합니다.','묶음은 두 가지예요. 같은 숫자 다른 색 3~4장(그룹), 같은 색 연속 숫자 3장 이상(런). 조커는 아무 타일 대신 쓸 수 있어요.','처음 내려놓을 때(첫 등록)는 내 타일로만 만든 묶음의 숫자 합이 30점 이상이어야 해요. 이때는 탁자 위 묶음을 건드릴 수 없어요.','첫 등록 뒤에는 탁자 위 묶음을 나누고 합치고 옮겨서 내 타일을 붙일 수 있어요. 턴이 끝날 때 탁자의 모든 묶음이 올바라야 합니다.','낼 타일이 없으면 한 장을 가져오고 턴이 넘어갑니다. 먼저 타일을 모두 낸 사람이 이겨요. 더미가 바닥나 둘 다 못 내면 남은 타일 점수가 낮은 쪽이 이깁니다(조커 30점).','조작: 내 타일을 여러 장 눌러 고른 뒤 점선 + 칸을 누르면 한 묶음으로 놓여요. 탁자 위 묶음의 타일을 누르면 그 묶음에 붙어요. 이번 턴에 낸 타일은 골라서 내 타일 칸을 누르면 돌아옵니다.'],
+  rules:['타일은 1~13 네 가지 색 두 벌과 조커 2장, 모두 106장입니다. 각자 14장씩 받고 시작합니다.','묶음은 두 가지예요. 같은 숫자 다른 색 3~4장(그룹), 같은 색 연속 숫자 3장 이상(런). 조커는 아무 타일 대신 쓸 수 있어요.','처음 내려놓을 때(첫 등록)는 내 타일로만 만든 묶음의 숫자 합이 30점 이상이어야 해요. 이때는 탁자 위 묶음을 건드릴 수 없어요.','첫 등록 뒤에는 탁자 위 묶음을 나누고 합치고 옮겨서 내 타일을 붙일 수 있어요. 턴이 끝날 때 탁자의 모든 묶음이 올바라야 합니다.','낼 타일이 없으면 한 장을 가져오고 턴이 넘어갑니다. 먼저 타일을 모두 낸 사람이 이겨요. 더미가 바닥나 둘 다 못 내면 남은 타일 점수가 낮은 쪽이 이깁니다(조커 30점).','조작: 내 타일을 여러 장 눌러 고른 뒤 점선 + 칸을 누르면 한꺼번에 놓여요(묶음 여러 개를 골라도 알아서 나눠 놓아요). 탁자 위 묶음의 타일을 누르면 그 묶음에 붙어요. 이번 턴에 낸 타일은 골라서 내 타일 칸을 누르면 돌아옵니다.'],
   names:['노랑','파랑'],chips:['yellow','blue'],aspect:1.05,input:'custom',extraBelow:true,
   init:()=>({dealt:false,t:0,n:0,mv:0,racks:[[],[]],pool:[],table:[],fresh:[],init:[false,false],passes:0,dirty:false,snap:null,done:null,last:-1}),
   turn:s=>s.t,
@@ -291,6 +291,13 @@ GAMES.push({
     if(r.where==='rack')return back();
     if(r.where==='r'){if(uiSel.length&&uiSel.every(id=>legal.includes(BACK+id)))return back();toggle(r.id);return null}
     if(r.where==='t'&&(!uiSel.length||uiSel.includes(r.id))){toggle(r.id);return null}
+    // 새 묶음 칸에 여러 묶음을 한꺼번에: 고른 타일을 올바른 묶음들로 알아서 나눔
+    if(r.where==='new'&&uiSel.length>=6&&!info(uiSel)){
+      const ts=solve(uiSel,[],300,'free');
+      if(ts&&ts.length>1){const groups=assign(ts,[uiSel.slice()],[]);let x=s;const out=[];
+        for(const gp of groups){let anchor=-1;for(const id of gp){const k=anchor<0?x.table.length:x.table.findIndex(a=>a.includes(anchor));const m=MOVE+id*100+k;if(!gen(x).includes(m))break;out.push(m);x=play(x,m);if(anchor<0)anchor=id}}
+        if(out.length===uiSel.length){uiSel=[];return out}}
+    }
     // 옮기기
     let x=s;const out=[];let anchor=r.where==='t'?r.id:-1;
     for(const id of uiSel){
