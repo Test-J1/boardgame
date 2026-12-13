@@ -4,8 +4,14 @@ const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),box=$('box');
 let game=GAMES[0],hist=[],st=null,legalNow=[],sel=-1,hover=-1,thinking=false,aiTimer=0;
 let mode='ai',human=0,level='hard',scores={};
-try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)scores=s.scores}catch(e){}
-const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores}))}catch(e){}};
+let guestScores={};
+try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)guestScores=s.scores}catch(e){}
+// ---- 간단 로그인: 이 기기에 이름(과 선택 비밀번호)별로 점수 저장 ----
+let PROF={cur:null,list:{}};
+try{const p=JSON.parse(localStorage.getItem('bg-profiles')||'null');if(p&&p.list&&typeof p.list==='object')PROF={cur:p.list[p.cur]?p.cur:null,list:p.list}}catch(e){}
+scores=PROF.cur?PROF.list[PROF.cur].scores:guestScores;
+const saveProf=()=>{try{localStorage.setItem('bg-profiles',JSON.stringify(PROF))}catch(e){}};
+const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores:guestScores}))}catch(e){}if(PROF.cur)saveProf()};
 const sc=()=>scores[game.id]||(scores[game.id]=[0,0]);
 // 컴퓨터와 할 때는 색이 아니라 사람 기준(나·컴퓨터)으로 셈
 const aiSc=()=>scores[game.id+':ai']||(scores[game.id+':ai']=[0,0]);
@@ -154,21 +160,23 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1213a';
+const BUILD='v1213b';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
   const L=[],PH=[],CH=[],seen=new Map(),cl=new Map();let alive=true,hb=0,settled=false,tried=0;
-  const plist=()=>[{peer:me,sameTab:true,kind:'viewer'},...[...seen.keys()].map(id=>({peer:id,sameTab:false,kind:'viewer'}))];
+  const names=new Map();
+  const plist=()=>[{peer:me,sameTab:true,kind:'viewer'},...[...seen.keys()].map(id=>({peer:id,sameTab:false,kind:'viewer',name:names.get(id)||''}))];
   const fireP=j=>{const ps=plist();PH.forEach(h=>h({peers:ps,joined:j}))};
   const fireC=()=>CH.forEach(h=>h(cl.size>0));
   const pub=o=>{const x=JSON.stringify(o);for(const c of cl.values())c.pub(x)};
-  const hi=()=>pub({k:'hi',from:me});
+  const hi=()=>pub({k:'hi',from:me,name:lbName()});
   function onMsg(txt){
     let d;try{d=JSON.parse(txt)}catch(e){return}
     if(!d||typeof d!=='object'||typeof d.from!=='string'||d.from===me||d.from.length>40)return;
     if(d.k==='bye'){if(seen.delete(d.from))fireP([]);return}
     const isNew=!seen.has(d.from);seen.set(d.from,Date.now());
+    const nm=cleanName(d.name);if(nm&&names.get(d.from)!==nm){names.set(d.from,nm);if(!isNew)fireP([])}
     if(isNew){fireP([{peer:d.from}]);hi()}
     if(d.k==='s')L.forEach(h=>h({data:d.data,peer:d.from,sameTab:false}));
   }
@@ -366,7 +374,7 @@ function ui(){
     const add=(t,c)=>{const s=document.createElement('span');s.textContent=t;if(c)s.className=c;w.appendChild(s)};
     if(net.conn===false)add('다시 연결하는 중… ','off');
     if(net.st){
-      if(mc>=0){const o=net.st[mc===0?'w':'b'];add('상대: ');if(o&&present(o)){add('접속 중','on');if($('netMsg').textContent.startsWith('친구에게')||$('netMsg').textContent.startsWith('방장에게'))netMsg('')}else add(o?'나갔어요':'아직 안 들어왔어요','off')}
+      if(mc>=0){const o=net.st[mc===0?'w':'b'];const op=o&&net.peers.find(q=>q.peer===o);add('상대: '+(op&&op.name?op.name+' · ':''));if(o&&present(o)){add('접속 중','on');if($('netMsg').textContent.startsWith('친구에게')||$('netMsg').textContent.startsWith('방장에게'))netMsg('')}else add(o?'나갔어요':'아직 안 들어왔어요','off')}
       const sp=net.peers.filter(p=>!seated(net.st,p.peer)).length;
       if(mc<0)add('관전 중');else if(sp)add(' · 관전 '+sp+'명');
     }
@@ -420,7 +428,8 @@ function relayBus(topic,will,onMsg,onChange){
     close:()=>{alive=false;const cs=[...cl.values()];cl.clear();setTimeout(()=>cs.forEach(c=>c.end()),150)}};
 }
 let LB=null;
-const lbName=()=>{let n='';try{n=localStorage.getItem('bg-nick')||''}catch(e){}if(!n){n='손님'+(1000+Math.floor(Math.random()*9000));try{localStorage.setItem('bg-nick',n)}catch(e){}}return n};
+let guestName='';
+const lbName=()=>{if(PROF.cur)return PROF.cur;if(!guestName)guestName='손님'+(1000+Math.floor(Math.random()*9000));return guestName};
 const cleanName=x=>typeof x==='string'?x.replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,12):'';
 const gname=id=>{const g=GAMES.find(x=>x.id===id);return g?g.name:''};
 function lbPing(){if(LB)LB.bus.pub({k:'here',id:LB.id,name:lbName(),gid:game.id,busy:!!net})}
@@ -431,7 +440,7 @@ async function lobbyStart(){
   LB={id,people:new Map(),pin:null,pout:null,hb:0,bus:null};
   LB.bus=relayBus('bgk7/lobby',JSON.stringify({k:'bye',id}),onLobby,()=>{lbRender();lbPing()});
   LB.hb=setInterval(()=>{lbPing();const now=Date.now();let ch=false;for(const [k,p] of LB.people)if(now-p.t>13000){LB.people.delete(k);ch=true}if(ch)lbRender()},4000);
-  $('nick').value=lbName();$('people').style.display='';lbRender();
+  $('nickShow').textContent=lbName();$('people').style.display='';lbRender();
 }
 function lobbyStop(){
   if(!LB)return;const L=LB;LB=null;clearInterval(L.hb);
@@ -515,7 +524,55 @@ $('leave').addEventListener('click',()=>leaveRoom(false));
 $('reqYes').addEventListener('click',()=>lbAnswer(true));
 $('reqNo').addEventListener('click',()=>lbAnswer(false));
 $('outCancel').addEventListener('click',()=>{if(!LB||!LB.pout)return;const o=LB.pout;clearTimeout(o.timer);LB.pout=null;LB.bus.pub({k:'cancel',id:LB.id,to:o.to,rid:o.rid});$('outBox').style.display='none';lbRender()});
-$('nick').addEventListener('input',()=>{const n=cleanName($('nick').value);if(n){try{localStorage.setItem('bg-nick',n)}catch(e){}clearTimeout(window._nk);window._nk=setTimeout(lbPing,500)}});
+$('nickBtn').addEventListener('click',()=>openLogin());
+$('meBtn').addEventListener('click',()=>openLogin());
+// 로그인 창: 이 기기 안에서만 쓰는 가벼운 잠금(진짜 보안 아님)
+const pinHash=(name,pin)=>{let h=2166136261;for(const c of name+':'+pin+':bg'){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
+let pinFor=null,delFor=null;
+function meUI(){$('meBtn').textContent=PROF.cur?'👤 '+PROF.cur:'👤 로그인';$('nickShow').textContent=lbName()}
+function afterLogin(){meUI();if(LB){lbPing();lbRender()}ui()}
+function loginAs(name){PROF.cur=name;scores=PROF.list[name].scores;saveProf();$('login').hidden=true;pinFor=delFor=null;afterLogin()}
+function renderProfs(){
+  const box=$('profList');box.textContent='';
+  for(const n of Object.keys(PROF.list)){
+    const row=document.createElement('div');row.className='prof'+(n===PROF.cur?' cur':'');
+    const b=document.createElement('b');b.textContent=(PROF.list[n].pin?'🔒 ':'')+n+(n===PROF.cur?' (지금)':'');
+    const go=document.createElement('button');go.className='btn main';go.type='button';go.textContent=n===PROF.cur?'계속':'들어가기';
+    const del=document.createElement('button');del.className='btn';del.type='button';del.textContent=delFor===n?'정말 지우기':'지우기';
+    row.append(b,go,del);
+    let pin=null;
+    if(PROF.list[n].pin&&(pinFor===n||delFor===n)){pin=document.createElement('input');pin.inputMode='numeric';pin.maxLength=4;pin.placeholder='비밀번호 4자리';pin.setAttribute('aria-label',n+' 비밀번호');row.append(pin);setTimeout(()=>pin.focus())}
+    const okPin=()=>!PROF.list[n].pin||(pin&&pinHash(n,pin.value.trim())===PROF.list[n].pin);
+    go.onclick=()=>{
+      if(n===PROF.cur){$('login').hidden=true;return}
+      if(PROF.list[n].pin&&pinFor!==n){pinFor=n;delFor=null;$('loginMsg').textContent='';renderProfs();return}
+      if(!okPin()){$('loginMsg').textContent='비밀번호가 맞지 않아요.';return}
+      loginAs(n)};
+    del.onclick=()=>{
+      if(delFor!==n){delFor=n;pinFor=null;$('loginMsg').textContent='한 번 더 누르면 이 이름과 점수가 지워져요.';renderProfs();return}
+      if(!okPin()){$('loginMsg').textContent='비밀번호가 맞지 않아요.';return}
+      delete PROF.list[n];if(PROF.cur===n){PROF.cur=null;scores=guestScores}saveProf();delFor=null;$('loginMsg').textContent='';afterLogin();renderProfs()};
+    if(pin)pin.addEventListener('keydown',e=>{if(e.key==='Enter')(delFor===n?del:go).click()});
+    box.appendChild(row);
+  }
+  $('logoutBtn').style.display=PROF.cur?'':'none';
+  $('guestBtn').textContent=PROF.cur?'닫기':'손님으로 하기';
+}
+function openLogin(){pinFor=delFor=null;$('pName').value='';$('pPin').value='';$('loginMsg').textContent='';renderProfs();$('login').hidden=false;setTimeout(()=>$('pName').focus())}
+$('newProf').addEventListener('submit',e=>{e.preventDefault();
+  const n=cleanName($('pName').value),pin=$('pPin').value.trim();
+  if(!n){$('loginMsg').textContent='이름을 적어 주세요.';return}
+  if(PROF.list[n]){$('loginMsg').textContent='이 기기에 이미 있는 이름이에요. 위에서 들어가기를 누르세요.';return}
+  if(pin&&!/^[0-9]{4}$/.test(pin)){$('loginMsg').textContent='비밀번호는 숫자 4자리로 적어 주세요.';return}
+  // 처음 만드는 이름에는 손님일 때 쌓은 점수를 옮겨 줌
+  const first=!Object.keys(PROF.list).length;
+  PROF.list[n]={pin:pin?pinHash(n,pin):'',scores:first?JSON.parse(JSON.stringify(guestScores)):{}};
+  loginAs(n)});
+$('guestBtn').addEventListener('click',()=>{$('login').hidden=true});
+$('logoutBtn').addEventListener('click',()=>{PROF.cur=null;scores=guestScores;saveProf();afterLogin();renderProfs()});
+$('login').addEventListener('keydown',e=>{if(e.key==='Escape')$('login').hidden=true});
+meUI();
+if(!PROF.cur)openLogin();
 $('cp').addEventListener('click',()=>{if(!net)return;const t=net.code.toUpperCase();navigator.clipboard.writeText(t).then(()=>{$('cp').textContent='복사됨';setTimeout(()=>$('cp').textContent='복사',1500)}).catch(()=>netMsg('복사가 막혀 있어요. 코드를 직접 알려 주세요: '+t))});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();undo()}});
 if(document.fonts)document.fonts.ready.then(draw);
