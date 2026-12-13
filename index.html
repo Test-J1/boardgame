@@ -1989,6 +1989,9 @@ let mode='ai',human=0,level='hard',scores={};
 try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)scores=s.scores}catch(e){}
 const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores}))}catch(e){}};
 const sc=()=>scores[game.id]||(scores[game.id]=[0,0]);
+// 컴퓨터와 할 때는 색이 아니라 사람 기준(나·컴퓨터)으로 셈
+const aiSc=()=>scores[game.id+':ai']||(scores[game.id+':ai']=[0,0]);
+const bump=(w,d)=>{const a=mode==='ai'?aiSc():sc(),i=mode==='ai'?(w===human?0:1):w;a[i]=Math.max(0,a[i]+d);save()};
 
 let W=0,H=0;
 function layout(){const r=box.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);ctx.setTransform(d,0,0,d,0,0);draw()}
@@ -2015,7 +2018,7 @@ function draw(){
 
 function afterMove(local){
   const e=game.end(st);
-  if(e&&local&&e.w>=0&&mode!=='online'){sc()[e.w]++;save()}
+  if(e&&local&&e.w>=0&&mode!=='online')bump(e.w,1);
   refresh();maybeAI();
 }
 function doMove(m){
@@ -2060,7 +2063,7 @@ function reset(){
 }
 function undo(){
   if(mode==='online'||thinking||!hist.length)return;
-  const e=game.end(st);if(e&&e.w>=0){sc()[e.w]=Math.max(0,sc()[e.w]-1);save()}
+  const e=game.end(st);if(e&&e.w>=0)bump(e.w,-1);
   if(mode==='ai'){
     let s=replay(hist);
     do{hist.pop();s=replay(hist)}while(hist.length&&game.turn(s)!==human);
@@ -2133,7 +2136,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1212i';
+const BUILD='v1213a';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -2325,9 +2328,8 @@ function ui(){
   if(e&&game.note){const n=game.note(st);if(n&&!e.why.includes(n.split(' · ')[0]))msg=n+' · '+msg}
   $('tText').textContent=tt;$('msg').textContent=msg;$('msg').className='msg'+(win?' win':'');
   if(on&&net&&mc>=0){chip($('c0'),mc);chip($('c1'),1-mc);$('n0').textContent='나';$('n1').textContent='상대';$('s0').textContent=net.score.me;$('s1').textContent=net.score.op}
-  else{chip($('c0'),0);chip($('c1'),1);
-    $('n0').textContent=mode==='ai'?(human===0?'나':'컴퓨터'):N[0];
-    $('n1').textContent=mode==='ai'?(human===1?'나':'컴퓨터'):N[1];
+  else if(mode==='ai'){chip($('c0'),human);chip($('c1'),1-human);$('n0').textContent='나';$('n1').textContent='컴퓨터';$('s0').textContent=aiSc()[0];$('s1').textContent=aiSc()[1]}
+  else{chip($('c0'),0);chip($('c1'),1);$('n0').textContent=N[0];$('n1').textContent=N[1];
     $('s0').textContent=on?'–':sc()[0];$('s1').textContent=on?'–':sc()[1]}
   $('undo').style.display=on?'none':'';$('reset').style.gridColumn=on?'1 / -1':'';
   $('reset').disabled=on&&mc<0;
