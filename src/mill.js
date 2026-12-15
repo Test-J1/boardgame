@@ -82,9 +82,9 @@ function engine(s,ms){
   }
   return best;
 }
-GAMES.push({
+GAMES.push(G.rep(s=>s.b.join(',')+'|'+s.hand+'|'+s.t+(s.rm?'r':''),{
   id:'mill',name:'모리스',blurb:'나인 멘스 모리스(서양 고누). 말 셋을 한 줄로 세우면 상대 말을 하나 떼어 냅니다.',
-  rules:['흑이 먼저 둡니다. 각자 말 9개를 번갈아 빈 점에 놓습니다.','줄 위의 세 점을 내 말로 채우면(밀) 상대 말 하나를 떼어 냅니다. 밀에 든 말은 다른 말이 있으면 뗄 수 없습니다.','말을 다 놓은 뒤에는 선을 따라 옆 빈 점으로 한 칸씩 옮깁니다.','말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있습니다.','말이 2개가 되거나 움직일 수 없으면 집니다. 50수 동안 아무도 떼어 내지 못하면 무승부입니다.'],
+  rules:['흑이 먼저 둡니다. 각자 말 9개를 번갈아 빈 점에 놓습니다.','줄 위의 세 점을 내 말로 채우면(밀) 상대 말 하나를 떼어 냅니다. 밀에 든 말은 다른 말이 있으면 뗄 수 없습니다.','말을 다 놓은 뒤에는 선을 따라 옆 빈 점으로 한 칸씩 옮깁니다.','말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있습니다.','말이 2개가 되거나 움직일 수 없으면 집니다. 50수 동안 아무도 떼어 내지 못하거나 같은 국면이 3번 나오면 무승부입니다.'],
   names:['흑','백'],chips:['black','white'],aspect:1,input:'move',
   init:()=>({b:Array(24).fill(-1),hand:[9,9],on:[0,0],t:0,rm:false,n:0,quiet:0,last:-1,lastRm:-1,mill:false}),
   turn:s=>s.t,
@@ -122,5 +122,5 @@ GAMES.push({
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);let v=evalM(ns,s.t)+Math.random()*40;if(ns.rm)v+=60;if(v>bv){bv=v;best=m}}return best}
     return engine(s,level==='max'?2500:900);
   }
-});
+}));
 }

@@ -160,7 +160,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1213b';
+const BUILD='v1215a';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;

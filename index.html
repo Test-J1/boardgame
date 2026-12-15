@@ -195,6 +195,16 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 // 공용 도구: 게임 목록, 판 그리기 도우미
 const GAMES=[];
 const G={
+  // 같은 국면이 3번 나오면 무승부: play가 국면 키를 쌓고, end·moves가 확인
+  rep(key,g){
+    const play=g.play,end=g.end,moves=g.moves;
+    const cnt=s=>{const r=s.rep;if(!r||!r.length)return 0;const k=r[r.length-1];let n=0;for(const x of r)if(x===k)n++;return n};
+    g.play=function(s,m){const ns=play.call(this,s,m);const k=key(ns);if(k!==null)ns.rep=[...(s.rep||[]),k];else ns.rep=s.rep;return ns};
+    g.end=function(s){const e=end.call(this,s);if(e)return e;if(cnt(s)>=3)return {w:-1,why:'같은 국면이 3번 나와 무승부입니다'};return null};
+    g.moves=function(s){if(cnt(s)>=3)return [];return moves.call(this,s)};
+    g.repCount=cnt;
+    return g;
+  },
   wood(ctx,W,H){
     const g=ctx.createLinearGradient(0,0,W,H);
     g.addColorStop(0,'#e4b96e');g.addColorStop(.5,'#d9a85a');g.addColorStop(1,'#cf9c4e');
@@ -542,9 +552,9 @@ function engineJ(s,ms){
   }
   return bestM;
 }
-GAMES.push({
+GAMES.push(G.rep(s=>s.setup[0]&&s.setup[1]?s.b.map(p=>p||'.').join(',')+s.t:null,{
   id:'janggi',name:'장기',blurb:'대한장기협회 규칙. 차림을 고른 뒤 초(녹색)가 먼저 둡니다. 외통으로 이기거나, 빅장·200수에는 점수로 판정합니다.',
-  rules:['대한장기협회 규칙을 따릅니다. 시작할 때 초, 한 순서로 차림(마상마상·상마상마·마상상마·상마마상)을 고르고, 초가 먼저 둡니다.','차·포·마·상·사·졸과 궁성 대각선 규칙을 따릅니다. 포는 포를 넘거나 잡을 수 없습니다.','장군을 받은 쪽은 반드시 피해야 하고, 피할 수 없으면(외통) 집니다.','장군이 아닐 때는 "한 수 쉬기"를 할 수 있습니다.','빅장(두 궁이 가로막힘 없이 마주봄)이 되거나, 둘 다 연달아 쉬거나, 200수가 되면 점수로 판정합니다. 차 13, 포 7, 마 5, 상 3, 사 3, 졸 2점이고 한에게 덤 1.5점을 줍니다.'],
+  rules:['대한장기협회 규칙을 따릅니다. 시작할 때 초, 한 순서로 차림(마상마상·상마상마·마상상마·상마마상)을 고르고, 초가 먼저 둡니다.','차·포·마·상·사·졸과 궁성 대각선 규칙을 따릅니다. 포는 포를 넘거나 잡을 수 없습니다.','장군을 받은 쪽은 반드시 피해야 하고, 피할 수 없으면(외통) 집니다.','장군이 아닐 때는 "한 수 쉬기"를 할 수 있습니다.','빅장(두 궁이 가로막힘 없이 마주봄)이 되거나, 둘 다 연달아 쉬거나, 200수가 되면 점수로 판정합니다. 차 13, 포 7, 마 5, 상 3, 사 3, 졸 2점이고 한에게 덤 1.5점을 줍니다.','같은 국면이 3번 나오면(반복 수) 무승부입니다.'],
   names:['초','한'],chips:['cho','han'],aspect:(C-1+1.3)/(R-1+1.3),input:'move',flip:true,
   init(){
     const b=Array(C*R).fill(''),back=['R','','','A','','A','','','R'];
@@ -626,7 +636,7 @@ GAMES.push({
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const v=-search(playB(s.b,m),1-s.t,1,-1e9,-bv)+Math.random()*4;if(v>bv){bv=v;best=m}}return best}
     return engineJ(s,level==='max'?3000:1000);
   }
-});
+}));
 }
 
 // ===== 체스 (FIDE 규칙) =====
@@ -1265,9 +1275,9 @@ function engine(s,ms){
   }
   return best;
 }
-GAMES.push({
+GAMES.push(G.rep(s=>s.b.map(p=>p||'.').join('')+s.t+':'+s.chain,{
   id:'checkers',name:'체커',blurb:'영미식 8×8 체커. 상대 말을 모두 잡거나 움직일 수 없게 만들면 이깁니다.',
-  rules:['흑이 먼저 둡니다. 말은 어두운 칸에서 앞쪽 대각선으로 한 칸씩 움직입니다.','잡을 수 있으면 반드시 잡아야 하고, 이어서 잡을 수 있으면 같은 말로 계속 잡습니다.','끝 줄에 닿은 말은 킹이 되어 뒤로도 움직일 수 있습니다(킹이 되면 그 차례는 끝).','상대가 둘 수 있는 수가 없으면 이기고, 잡거나 일반 말을 움직이지 않고 양쪽 40수가 지나면 무승부입니다.'],
+  rules:['흑이 먼저 둡니다. 말은 어두운 칸에서 앞쪽 대각선으로 한 칸씩 움직입니다.','잡을 수 있으면 반드시 잡아야 하고, 이어서 잡을 수 있으면 같은 말로 계속 잡습니다.','끝 줄에 닿은 말은 킹이 되어 뒤로도 움직일 수 있습니다(킹이 되면 그 차례는 끝).','상대가 둘 수 있는 수가 없으면 이기고, 잡거나 일반 말을 움직이지 않고 양쪽 40수가 지나거나 같은 국면이 3번 나오면 무승부입니다.'],
   names:['흑','백'],chips:['black','white'],aspect:1,input:'move',flip:true,
   init(){const b=Array(64).fill('');for(let i=0;i<64;i++){const r=i>>3,c=i&7;if((r+c)%2===1){if(r<3)b[i]='w';else if(r>4)b[i]='b'}}return {b,t:0,chain:-1,half:0,n:0,last:-1}},
   turn:s=>s.t,
@@ -1303,7 +1313,7 @@ GAMES.push({
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=(s.t===0?1:-1)*evalC(ns.b)+Math.random()*60;if(v>bv){bv=v;best=m}}return best}
     return engine(s,level==='max'?2500:900);
   }
-});
+}));
 }
 
 // ===== 점과 상자 (5×5 상자) =====
@@ -1621,9 +1631,9 @@ function engine(s,ms){
   }
   return best;
 }
-GAMES.push({
+GAMES.push(G.rep(s=>s.b.join(',')+'|'+s.hand+'|'+s.t+(s.rm?'r':''),{
   id:'mill',name:'모리스',blurb:'나인 멘스 모리스(서양 고누). 말 셋을 한 줄로 세우면 상대 말을 하나 떼어 냅니다.',
-  rules:['흑이 먼저 둡니다. 각자 말 9개를 번갈아 빈 점에 놓습니다.','줄 위의 세 점을 내 말로 채우면(밀) 상대 말 하나를 떼어 냅니다. 밀에 든 말은 다른 말이 있으면 뗄 수 없습니다.','말을 다 놓은 뒤에는 선을 따라 옆 빈 점으로 한 칸씩 옮깁니다.','말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있습니다.','말이 2개가 되거나 움직일 수 없으면 집니다. 50수 동안 아무도 떼어 내지 못하면 무승부입니다.'],
+  rules:['흑이 먼저 둡니다. 각자 말 9개를 번갈아 빈 점에 놓습니다.','줄 위의 세 점을 내 말로 채우면(밀) 상대 말 하나를 떼어 냅니다. 밀에 든 말은 다른 말이 있으면 뗄 수 없습니다.','말을 다 놓은 뒤에는 선을 따라 옆 빈 점으로 한 칸씩 옮깁니다.','말이 3개만 남으면 아무 빈 점으로나 날아갈 수 있습니다.','말이 2개가 되거나 움직일 수 없으면 집니다. 50수 동안 아무도 떼어 내지 못하거나 같은 국면이 3번 나오면 무승부입니다.'],
   names:['흑','백'],chips:['black','white'],aspect:1,input:'move',
   init:()=>({b:Array(24).fill(-1),hand:[9,9],on:[0,0],t:0,rm:false,n:0,quiet:0,last:-1,lastRm:-1,mill:false}),
   turn:s=>s.t,
@@ -1661,7 +1671,7 @@ GAMES.push({
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);let v=evalM(ns,s.t)+Math.random()*40;if(ns.rm)v+=60;if(v>bv){bv=v;best=m}}return best}
     return engine(s,level==='max'?2500:900);
   }
-});
+}));
 }
 
 // ===== 타일 러미 (숫자 타일 러미, 국제 규칙 2인) =====
@@ -2175,7 +2185,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1213b';
+const BUILD='v1215a';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;

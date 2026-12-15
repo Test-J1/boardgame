@@ -70,9 +70,9 @@ function engine(s,ms){
   }
   return best;
 }
-GAMES.push({
+GAMES.push(G.rep(s=>s.b.map(p=>p||'.').join('')+s.t+':'+s.chain,{
   id:'checkers',name:'체커',blurb:'영미식 8×8 체커. 상대 말을 모두 잡거나 움직일 수 없게 만들면 이깁니다.',
-  rules:['흑이 먼저 둡니다. 말은 어두운 칸에서 앞쪽 대각선으로 한 칸씩 움직입니다.','잡을 수 있으면 반드시 잡아야 하고, 이어서 잡을 수 있으면 같은 말로 계속 잡습니다.','끝 줄에 닿은 말은 킹이 되어 뒤로도 움직일 수 있습니다(킹이 되면 그 차례는 끝).','상대가 둘 수 있는 수가 없으면 이기고, 잡거나 일반 말을 움직이지 않고 양쪽 40수가 지나면 무승부입니다.'],
+  rules:['흑이 먼저 둡니다. 말은 어두운 칸에서 앞쪽 대각선으로 한 칸씩 움직입니다.','잡을 수 있으면 반드시 잡아야 하고, 이어서 잡을 수 있으면 같은 말로 계속 잡습니다.','끝 줄에 닿은 말은 킹이 되어 뒤로도 움직일 수 있습니다(킹이 되면 그 차례는 끝).','상대가 둘 수 있는 수가 없으면 이기고, 잡거나 일반 말을 움직이지 않고 양쪽 40수가 지나거나 같은 국면이 3번 나오면 무승부입니다.'],
   names:['흑','백'],chips:['black','white'],aspect:1,input:'move',flip:true,
   init(){const b=Array(64).fill('');for(let i=0;i<64;i++){const r=i>>3,c=i&7;if((r+c)%2===1){if(r<3)b[i]='w';else if(r>4)b[i]='b'}}return {b,t:0,chain:-1,half:0,n:0,last:-1}},
   turn:s=>s.t,
@@ -108,5 +108,5 @@ GAMES.push({
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=(s.t===0?1:-1)*evalC(ns.b)+Math.random()*60;if(v>bv){bv=v;best=m}}return best}
     return engine(s,level==='max'?2500:900);
   }
-});
+}));
 }

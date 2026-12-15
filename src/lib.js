@@ -1,6 +1,16 @@
 // 공용 도구: 게임 목록, 판 그리기 도우미
 const GAMES=[];
 const G={
+  // 같은 국면이 3번 나오면 무승부: play가 국면 키를 쌓고, end·moves가 확인
+  rep(key,g){
+    const play=g.play,end=g.end,moves=g.moves;
+    const cnt=s=>{const r=s.rep;if(!r||!r.length)return 0;const k=r[r.length-1];let n=0;for(const x of r)if(x===k)n++;return n};
+    g.play=function(s,m){const ns=play.call(this,s,m);const k=key(ns);if(k!==null)ns.rep=[...(s.rep||[]),k];else ns.rep=s.rep;return ns};
+    g.end=function(s){const e=end.call(this,s);if(e)return e;if(cnt(s)>=3)return {w:-1,why:'같은 국면이 3번 나와 무승부입니다'};return null};
+    g.moves=function(s){if(cnt(s)>=3)return [];return moves.call(this,s)};
+    g.repCount=cnt;
+    return g;
+  },
   wood(ctx,W,H){
     const g=ctx.createLinearGradient(0,0,W,H);
     g.addColorStop(0,'#e4b96e');g.addColorStop(.5,'#d9a85a');g.addColorStop(1,'#cf9c4e');
