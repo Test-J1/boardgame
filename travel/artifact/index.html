@@ -244,17 +244,37 @@ function drawMuni(){
 /* ---------- 장소 핀 ---------- */
 const pins=L.layerGroup().addTo(map);
 const icon=sel=>L.divIcon({className:'',html:`<div class="pin${sel?' sel':''}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
+// 라벨끼리·핀과 겹치지 않게 오른쪽→왼쪽→위→아래 중 빈 자리를 고르고, 자리가 없으면 눌렀을 때만 보이게
+const DIRS=[['right',[9,0]],['left',[-9,0]],['top',[0,-9]],['bottom',[0,9]]];
+function labelW(v){let w=0;for(const ch of (v.name||'새 장소'))w+=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(ch)?13.5:7.6;return w+6*7.6+24}
+function layoutLabels(list){
+  const out=new Map();if(!current)return out;
+  const H=26,boxes=[],hit=(a)=>boxes.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]);
+  const pts=new Map(list.map(([id,v])=>[id,map.latLngToContainerPoint([v.lat,v.lng])]));
+  list.forEach(([id])=>{const p=pts.get(id);boxes.push([p.x-9,p.y-9,p.x+9,p.y+9])});
+  const open=list.filter(([,v])=>v.region===current)
+    .sort((a,b)=>(b[0]===selected)-(a[0]===selected)||String(b[1].date).localeCompare(String(a[1].date)));
+  open.forEach(([id,v])=>{
+    const p=pts.get(id),w=labelW(v);
+    const cand={right:[p.x+9,p.y-H/2,p.x+9+w,p.y+H/2],left:[p.x-9-w,p.y-H/2,p.x-9,p.y+H/2],top:[p.x-w/2,p.y-9-H,p.x+w/2,p.y-9],bottom:[p.x-w/2,p.y+9,p.x+w/2,p.y+9+H]};
+    const d=DIRS.find(([k])=>!hit(cand[k]))||(id===selected?DIRS[0]:null);
+    if(d){boxes.push(cand[d[0]]);out.set(id,d)}
+  });
+  return out;
+}
+map.on('zoomend',()=>{if(current)drawPins()});
 function drawPins(){
   pins.clearLayers();
   const list=[...visits.entries()];
   if(selected==='new'&&draft)list.push(['new',draft]);
+  const lay=layoutLabels(list);
   list.forEach(([id,v])=>{
     const drag=!readOnly&&id===selected;
     const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
     if(drag)m.on('dragend',()=>moveTo(id,m.getLatLng()));
     const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(v.date)}</span>`;
-    const open=current&&v.region===current;
-    m.bindTooltip(label,open?{permanent:true,direction:'right',offset:[9,0],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
+    const d=lay.get(id);
+    m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
   });
 }
