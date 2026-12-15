@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>여행 지도</title>
-<meta name="claude:search" content="대한민국 지도에 다녀온 곳을 남기는 여행 기록장. 시·도를 누르면 그 지역이 확대되고 구·군 경계 위에 장소 이름과 날짜(예: 261201)가 표시된다. 장소마다 여행 기록을 글로 쓸 수 있고, 저장한 내용은 다른 기기에서도 실시간으로 바로 보인다. 여행 일기, 방문 지도, 가본 곳 지도.">
+<meta name="claude:search" content="대한민국 지도에 다녀온 곳을 남기는 여행 기록장. 장소 이름으로 찾거나 지도에서 찍어 추가하고, 시·도를 누르면 그 지역이 확대되고 구·군 경계 위에 장소 이름과 날짜(예: 261201)가 표시된다. 장소마다 여행 기록을 글로 쓸 수 있고, 저장한 내용은 다른 기기에서도 실시간으로 바로 보인다. 여행 일기, 방문 지도, 가본 곳 지도.">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light dark;
@@ -31,7 +31,16 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 .crumb button:focus-visible{outline:2px solid var(--acc);border-radius:4px}
 .stats{display:flex;gap:18px;margin-top:8px;font-size:13px;color:var(--sub)}
 .stats b{color:var(--ink);font-size:20px;margin-right:2px;font-variant-numeric:tabular-nums}
-.bar{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.bar{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.srch{display:flex;gap:8px}
+.srch input{font:inherit;font-size:16px;flex:1;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#res{display:flex;flex-direction:column;gap:2px}
+#res:empty{display:none}
+#res .r{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 10px;border-radius:9px;font-size:15px;font-weight:700}
+#res .r:hover,#res .r:focus-visible{background:var(--soft)}
+#res .r small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+#res .msg{font-size:13px;color:var(--sub);padding:4px 2px}
+#res .msg a{color:var(--acc)}
 button.b{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button.b:hover{background:var(--soft)}
 button.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -93,7 +102,9 @@ button.danger{color:#c0392b}
       <div class="stats" id="stats"></div>
     </header>
     <div class="bar">
-      <button class="b p" id="addBtn">+ 다녀온 곳 추가</button>
+      <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search"><button class="b" id="qBtn">찾기</button></form>
+      <div id="res" aria-live="polite"></div>
+      <button class="b p" id="addBtn">+ 지도에서 직접 찍기</button>
     </div>
     <div id="hint">지역을 누르면 확대돼요.</div>
     <div id="body"><div class="empty">불러오는 중…</div></div>
@@ -178,7 +189,9 @@ function drawPins(){
   const list=[...visits.entries()];
   if(selected==='new'&&draft)list.push(['new',draft]);
   list.forEach(([id,v])=>{
-    const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false}).addTo(pins);
+    const drag=!readOnly&&id===selected;
+    const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
+    if(drag)m.on('dragend',()=>moveTo(id,m.getLatLng()));
     const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(v.date)}</span>`;
     const open=current&&v.region===current;
     m.bindTooltip(label,open?{permanent:true,direction:'right',offset:[9,0],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
@@ -210,7 +223,7 @@ function render(){
 function renderList(shown){
   const body=$('body');
   if(!shown.length){
-    body.innerHTML=`<div class="empty">${current?esc(current)+'에 남긴 곳이 아직 없어요.':'아직 남긴 곳이 없어요.'}<br>‘다녀온 곳 추가’를 누르고 지도에서 장소를 찍어 보세요.</div>`;return;
+    body.innerHTML=`<div class="empty">${current?esc(current)+'에 남긴 곳이 아직 없어요.':'아직 남긴 곳이 없어요.'}<br>위에서 장소 이름을 찾거나 지도에서 직접 찍어 보세요.</div>`;return;
   }
   const by={};
   shown.sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date))).forEach(([id,v])=>{(by[v.region]=by[v.region]||[]).push([id,v])});
@@ -244,7 +257,7 @@ function renderEditor(){
   edId=selected;
   body.innerHTML=`<div class="ed">
     <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
-    <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''}</div>
+    <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
     <label>다녀온 날<input id="fDate" type="date"></label>
     <label>여행 기록<textarea id="fNote" maxlength="20000" placeholder="누구랑 갔는지, 뭘 먹었는지, 기억하고 싶은 것을 자유롭게 적어 보세요."></textarea></label>
@@ -260,8 +273,9 @@ function renderEditor(){
   if(isNew){
     $('fSave').onclick=createNew;$('fCancel').onclick=()=>{draft=null;selected=null;render()};
     $('fName').addEventListener('input',()=>{draft.name=$('fName').value;drawPins()});
+    if(v.name)$('fName').value=v.name;
     $('fDate').addEventListener('input',()=>{draft.date=$('fDate').value;drawPins()});
-    setTimeout(()=>$('fName').focus(),60);
+    setTimeout(()=>(v.name?$('fNote'):$('fName')).focus(),60);
   }else{
     ['fName','fDate','fNote'].forEach(k=>$(k).addEventListener('input',queueSave));
     $('fDel').onclick=()=>$('cf').classList.add('show');
@@ -325,19 +339,69 @@ function remove(){
   render();
 }
 
+/* 핀을 끌어서 위치 고치기 */
+function moveTo(id,ll){
+  const loc=locate(ll.lat,ll.lng),pos={lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
+  if(id==='new'){Object.assign(draft,pos);edId=null;if(current!==loc.region)openRegion(loc.region);else render();return}
+  const rec={...visits.get(id),...pos,updated:Date.now()};
+  visits.set(id,rec);edId=null;write(id,rec);
+  if(current!==loc.region)openRegion(loc.region);else render();
+}
+
+/* ---------- 장소 이름으로 찾기 (Claude에게 위치를 물어봄) ---------- */
+let sample=null,canWeb=false,qCtl=null;
+const inKorea=(a,b)=>a>32.8&&a<38.9&&b>124.3&&b<131.95;
+async function findPlace(q){
+  const res=$('res');
+  if(qCtl)qCtl.abort();qCtl=new AbortController();
+  res.innerHTML='<div class="msg">위치를 찾는 중… (처음엔 사용 허락 창이 떠요)</div>';
+  const prompt=`대한민국 안의 장소 "${q}"의 정확한 위치를 찾아 주세요.
+${canWeb?'웹 검색으로 공식 주소와 좌표를 확인하세요.':''}
+같은 이름이 여러 곳이면 가능성 높은 순서로 최대 4곳까지.
+JSON 배열만 답하세요. 각 항목: {"name":"정식 장소 이름","address":"도로명 또는 지번 주소","lat":위도(소수 5자리 이상),"lng":경도(소수 5자리 이상)}
+예: [{"name":"부산시민공원","address":"부산광역시 부산진구 시민공원로 73","lat":35.16852,"lng":129.05741}]
+찾을 수 없으면 [] 만 답하세요.`;
+  try{
+    const out=await sample.json(prompt,{signal:qCtl.signal,...(canWeb?{webSearch:true}:{})});
+    const list=(Array.isArray(out)?out:[]).map(o=>({name:String(o?.name||'').slice(0,60),address:String(o?.address||'').slice(0,120),lat:+o?.lat,lng:+o?.lng}))
+      .filter(o=>o.name&&isFinite(o.lat)&&isFinite(o.lng)&&inKorea(o.lat,o.lng)).slice(0,4);
+    if(!list.length){res.innerHTML='<div class="msg">찾지 못했어요. 이름을 조금 다르게 쓰거나 지도에서 직접 찍어 주세요.</div>';return}
+    res.innerHTML=list.map((o,i)=>`<button class="r" data-i="${i}">${esc(o.name)}<small>${esc(o.address)}</small></button>`).join('')
+      +'<div class="msg">고르면 그 자리에 핀을 꽂아요. 위치가 조금 다르면 핀을 끌어서 옮기세요.</div>';
+    res.querySelectorAll('.r').forEach(b=>b.onclick=()=>{
+      const o=list[b.dataset.i];res.innerHTML='';$('q').value='';
+      place(L.latLng(o.lat,o.lng),o.name);
+    });
+  }catch(e){
+    if(e&&e.code==='cancelled')return;
+    if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){
+      $('srch').hidden=true;res.innerHTML='<div class="msg">이 화면에서는 이름으로 찾기를 쓸 수 없어요. 지도에서 직접 찍어 주세요.</div>';return}
+    res.innerHTML=`<div class="msg">${e&&e.code==='rate_limited'?'잠시 뒤에 다시 찾아 주세요.':'찾는 중 문제가 생겼어요. 다시 눌러 주세요.'}</div>`;
+  }
+}
+$('srch').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.trim();if(q&&sample)findPlace(q.slice(0,80))});
+(async()=>{
+  const s=window.claude&&window.claude.use?await window.claude.use('sample').catch(()=>null):null;
+  if(!s)return;
+  sample=s;
+  const lim=await s.limits().catch(()=>null);canWeb=!!(lim&&lim.webSearch);
+  $('srch').hidden=readOnly;
+})();
+
 /* ---------- 추가 ---------- */
 function setAdding(on){
   adding=on;document.body.classList.toggle('adding',on);
-  const b=$('addBtn');b.classList.toggle('on',on);b.textContent=on?'찍기 취소':'+ 다녀온 곳 추가';
+  const b=$('addBtn');b.classList.toggle('on',on);b.textContent=on?'찍기 취소':'+ 지도에서 직접 찍기';
   $('hint').textContent=on?(current?'지도에서 다녀온 곳을 눌러 주세요. 확대할수록 정확해요.':'지도에서 다녀온 곳을 눌러 주세요. 먼저 지역을 눌러 확대하면 더 정확해요.'):'지역을 누르면 확대돼요.';
 }
 $('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
-function place(ll){
+function place(ll,name){
   setAdding(false);flush();
   const loc=locate(ll.lat,ll.lng);
-  draft={name:'',date:today(),note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
+  draft={name:name||'',date:today(),note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
   selected='new';edId=null;
-  if(current!==loc.region)openRegion(loc.region);else render();
+  const go=name?()=>map.flyTo(ll,12,{duration:.6}):null;
+  if(current!==loc.region)openRegion(loc.region,go);else{render();if(go)go()}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&adding)setAdding(false)});
 
