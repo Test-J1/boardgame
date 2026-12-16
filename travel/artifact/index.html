@@ -48,6 +48,13 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 #res .pl{flex:none;display:flex;align-items:center;min-height:44px;padding:0 8px;font-size:13px;font-weight:600;color:var(--acc);text-decoration:none;white-space:nowrap}
 #res .pl:hover,#res .pl:focus-visible{text-decoration:underline}
 #res .msg small{color:var(--sub);font-size:12px}
+.pinfo{background:var(--soft);border-radius:12px;padding:12px 14px 6px}
+.pinfo .kd{display:inline-block;padding:1px 8px;border-radius:10px;background:var(--bg);color:var(--sub);font-size:12px;font-weight:600}
+.pinfo p{margin:6px 0 0;font-size:15px;line-height:1.55}
+.pinfo .inf{margin-top:4px;font-size:13px;color:var(--sub)}
+.pinfo .pf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.pinfo .pf small{font-size:12px;color:var(--sub)}
+.pinfo .pl{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--acc);text-decoration:none}
 #res .msg{font-size:13px;color:var(--sub);padding:4px 2px}
 #res .msg a{color:var(--acc)}
 button.b{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -672,6 +679,7 @@ function renderEditor(){
   body.innerHTML=`<div class="ed">
     <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
+    ${infoCard(v)}
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
     <label>처음 간 날<input id="fDate" type="date"></label>
     <div class="more"><div class="where">다시 간 날</div><div id="fDates"></div><button class="b" type="button" id="addDate">＋ 다시 간 날 추가</button></div>
@@ -719,6 +727,12 @@ function patchEditor(v){
   showSaved(v.updated);
   drawPhotos(v,false);
 }
+// 검색으로 찾을 때 받은 장소 소개(웹 검색 요약)와 사진 보기 링크
+function infoCard(v){
+  const i=v.info;if(!i)return'';
+  const inf=[i.hours&&'🕐 '+i.hours,i.fee].filter(Boolean).map(esc).join(' · ');
+  return `<div class="pinfo">${i.kind?`<span class="kd">${esc(i.kind)}</span>`:''}${i.desc?`<p>${esc(i.desc)}</p>`:''}${inf?`<div class="inf">${inf}</div>`:''}<div class="pf"><small>웹 검색 요약 · 틀릴 수 있어요</small><a class="pl" href="${esc(imgUrl(v.name||'',i.addr))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></div></div>`;
+}
 function showSaved(t){const s=$('saved');if(!s)return;s.textContent=t?'저장됨 '+new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}
 
 /* ---------- 저장 ---------- */
@@ -757,7 +771,7 @@ function createNew(){
   if(!f.name){$('fName').focus();return}
   if(!f.date){$('fDate').focus();return}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-  const rec={...f,lat:draft.lat,lng:draft.lng,region:draft.region,sub:draft.sub,photos:[],updated:Date.now()};
+  const rec={...f,lat:draft.lat,lng:draft.lng,region:draft.region,sub:draft.sub,photos:[],...(draft.info?{info:draft.info}:{}),updated:Date.now()};
   visits.set(id,rec);draft=null;selected=id;edId=null;
   write(id,rec);
   render();
@@ -896,6 +910,8 @@ function moveTo(id,ll){
 /* ---------- 장소 이름으로 찾기 (Claude에게 위치를 물어봄) ---------- */
 let sample=null,canWeb=false,qCtl=null;
 const inKorea=(a,b)=>a>32.8&&a<38.9&&b>124.3&&b<131.95;
+// 사진은 이 페이지에 띄울 수 없어서 네이버 이미지 검색으로 연결
+const imgUrl=(name,addr)=>'https://search.naver.com/search.naver?where=image&query='+encodeURIComponent(((addr||'').split(' ').slice(0,2).join(' ')+' '+name).trim());
 async function findPlace(q){
   const res=$('res');
   if(qCtl)qCtl.abort();qCtl=new AbortController();
@@ -914,16 +930,15 @@ JSON 배열만 답하세요. 각 항목: {"name":"정식 장소 이름","address
     const list=(Array.isArray(out)?out:[]).map(o=>({name:String(o?.name||'').slice(0,60),address:String(o?.address||'').slice(0,120),lat:+o?.lat,lng:+o?.lng,kind:S(o?.kind,10),desc:S(o?.desc,120),hours:S(o?.hours,40),fee:S(o?.fee,40)}))
       .filter(o=>o.name&&isFinite(o.lat)&&isFinite(o.lng)&&inKorea(o.lat,o.lng)).slice(0,4);
     if(!list.length){res.innerHTML='<div class="msg">찾지 못했어요. 이름을 조금 다르게 쓰거나 지도에서 직접 찍어 주세요.</div>';return}
-    // 장소 정보 + 사진은 이 페이지에 띄울 수 없어서 네이버 이미지 검색으로 연결
-    const imgUrl=o=>'https://search.naver.com/search.naver?where=image&query='+encodeURIComponent((o.address.split(' ').slice(0,2).join(' ')+' '+o.name).trim());
     const hasInfo=list.some(o=>o.desc||o.hours||o.fee);
     res.innerHTML=list.map((o,i)=>{
       const inf=[o.hours&&'🕐 '+o.hours,o.fee].filter(Boolean).map(esc).join(' · ');
-      return `<div class="ri"><button class="r" data-i="${i}"><span class="nm">${esc(o.name)}${o.kind?`<span class="kd">${esc(o.kind)}</span>`:''}</span><small>${esc(o.address)}</small>${o.desc?`<span class="ds">${esc(o.desc)}</span>`:''}${inf?`<span class="inf">${inf}</span>`:''}</button><a class="pl" href="${esc(imgUrl(o))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(o.name)} 사진 보기 (새 창)">사진 보기 ↗</a></div>`}).join('')
+      return `<div class="ri"><button class="r" data-i="${i}"><span class="nm">${esc(o.name)}${o.kind?`<span class="kd">${esc(o.kind)}</span>`:''}</span><small>${esc(o.address)}</small>${o.desc?`<span class="ds">${esc(o.desc)}</span>`:''}${inf?`<span class="inf">${inf}</span>`:''}</button><a class="pl" href="${esc(imgUrl(o.name,o.address))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(o.name)} 사진 보기 (새 창)">사진 보기 ↗</a></div>`}).join('')
       +`<div class="msg">고르면 그 자리에 핀을 꽂아요. 위치가 조금 다르면 핀을 끌어서 옮기세요.${hasInfo?'<br><small>소개·시간·요금은 웹 검색 요약이라 틀리거나 오래됐을 수 있어요.</small>':''}</div>`;
     res.querySelectorAll('.r').forEach(b=>b.onclick=()=>{
       const o=list[b.dataset.i];res.innerHTML='';$('q').value='';
-      place(L.latLng(o.lat,o.lng),o.name);
+      const info=(o.kind||o.desc||o.hours||o.fee)?{kind:o.kind,desc:o.desc,hours:o.hours,fee:o.fee,addr:o.address}:null;
+      place(L.latLng(o.lat,o.lng),o.name,info);
     });
   }catch(e){
     if(e&&e.code==='cancelled'){if(res.querySelector('#qStop'))res.innerHTML='';return}
@@ -948,7 +963,7 @@ function setAdding(on){
   $('hint').textContent=on?(current?'지도에서 다녀온 곳을 눌러 주세요. 확대할수록 정확해요.':'지도에서 다녀온 곳을 눌러 주세요. 먼저 지역을 눌러 확대하면 더 정확해요.'):'';
 }
 $('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
-function place(ll,name){
+function place(ll,name,info){
   const loc=locate(ll.lat,ll.lng);
   // 전국 지도에서 찍으면 먼저 그 지역으로 확대하고, 한 번 더 정확한 자리를 찍게 함
   if(!name&&!current){
@@ -957,7 +972,7 @@ function place(ll,name){
     return;
   }
   setAdding(false);flush();
-  draft={name:name||'',date:today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
+  draft={name:name||'',date:today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc,...(info?{info}:{})};
   selected='new';edId=null;
   const go=name?()=>map.flyTo(ll,12,{duration:.6}):()=>{if(!map.getBounds().pad(-.1).contains(ll))map.panTo(ll)};
   if(current!==loc.region)openRegion(loc.region,go);else{render();setTimeout(go,80)}
@@ -1061,7 +1076,9 @@ function cleanCouple(v){
 function setLive(kind,text){const l=$('live');l.className=kind;$('liveT').textContent=text}
 function valid(v){return v&&typeof v.name==='string'&&isFinite(v.lat)&&isFinite(v.lng)&&typeof v.region==='string'}
 const okId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(x);
-function clean(v){return{dates:Array.isArray(v.dates)?v.dates.filter(isD).slice(0,100):[],photos:Array.isArray(v.photos)?v.photos.filter(okId).slice(0,20):[],name:String(v.name).slice(0,60),date:String(v.date||'').slice(0,10),note:String(v.note||'').slice(0,20000),lat:+v.lat,lng:+v.lng,region:String(v.region),sub:String(v.sub||''),updated:+v.updated||0}}
+// 검색에서 받은 장소 정보(선택): 글자만, 길이 제한
+function cleanInfo(i){if(!i||typeof i!=='object')return null;const S=(x,n)=>typeof x==='string'?x.slice(0,n):'';const o={kind:S(i.kind,10),desc:S(i.desc,120),hours:S(i.hours,40),fee:S(i.fee,40),addr:S(i.addr,120)};return(o.kind||o.desc||o.hours||o.fee)?o:null}
+function clean(v){const info=cleanInfo(v.info);return{...(info?{info}:{}),dates:Array.isArray(v.dates)?v.dates.filter(isD).slice(0,100):[],photos:Array.isArray(v.photos)?v.photos.filter(okId).slice(0,20):[],name:String(v.name).slice(0,60),date:String(v.date||'').slice(0,10),note:String(v.note||'').slice(0,20000),lat:+v.lat,lng:+v.lng,region:String(v.region),sub:String(v.sub||''),updated:+v.updated||0}}
 function saveLocal(){try{localStorage.setItem('travel-map-v1',JSON.stringify([...visits.entries()]))}catch(e){}}
 function useLocal(){
   local=true;setLive('warn','이 기기에만 저장');
