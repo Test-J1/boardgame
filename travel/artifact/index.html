@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light dark;
-  --bg:light-dark(#ffffff,#14171c);--ink:light-dark(#16191f,#eef0f3);--sub:light-dark(#5d6573,#9aa3b2);
+  --bg:light-dark(#ffffff,#14171c);--ink:light-dark(#16191f,#eef0f3);--sub:light-dark(#4a5361,#aeb7c4);
   --line:light-dark(#e4e7ec,#2a2f38);--soft:light-dark(#f4f5f7,#1c2027);
   --sea:light-dark(#cfe3ee,#0f2433);--land:light-dark(#fbfaf6,#232a33);--edge:light-dark(#8b93a1,#5b6575);
   --acc:#e4572e;--acc-ink:#fff;--acc-soft:light-dark(#fde4db,#4a2418);--visited:light-dark(#f7b49a,#8a3d24)}
@@ -152,6 +152,69 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
   body.focus #app{grid-template-rows:34% 66%}
   body.focus .stats{display:none}
 }
+/* ---- 가독성·편의성 개편 ---- */
+body{font-size:16px;line-height:1.6}
+header{padding:14px 16px 0;border-bottom:0}
+.top{gap:8px}
+h1{font-size:20px}
+#live{margin-left:auto}
+#mapSize{display:none}
+button.b.sm{min-height:36px;padding:0 10px;font-size:13px}
+#dday{margin-top:10px;padding:12px 14px}
+#dday .who,#dday .days{font-size:16px}
+#dday .nx{font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin:12px -16px 0;border-bottom:1px solid var(--line)}
+.tabs button{all:unset;cursor:pointer;text-align:center;min-height:46px;font-size:15px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.bar{padding:12px 16px;gap:10px}
+.where2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.crumb{margin:0;font-size:15px}
+.stats{margin:0;gap:12px;font-size:14px}
+.stats b{font-size:17px}
+#qBtn{flex:none;padding:0 18px}
+#addBtn{font-size:15px;color:var(--ink)}
+/* 패널 전체가 한 번에 스크롤, 탭은 위에 붙어 있음 */
+aside{overflow-y:auto;overscroll-behavior:contain}
+#body{flex:none;overflow:visible}
+header{position:static}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg)}
+.note{margin-top:auto}
+#addBtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#hint{padding:0 16px 8px;font-size:14px;color:var(--acc);font-weight:700}
+#hint:empty{display:none}
+#filt{padding:0 16px 6px}
+#body{padding:4px 8px 24px}
+.group h3{margin:16px 8px 4px;font-size:14px}
+.item{padding:12px 8px;gap:12px;align-items:center}
+.item .dot{margin-top:0;align-self:flex-start;margin-top:8px}
+.item .tx{display:flex;flex-direction:column;min-width:0;flex:1}
+.item .nm{font-size:16px;line-height:1.35}
+.item .mt{font-size:14px;margin-top:2px}
+.item .pv{font-size:14px;line-height:1.5}
+.item .th{width:58px;height:58px;border-radius:10px}
+.item+.item{border-top:1px solid var(--line);border-radius:0}
+.empty{text-align:left;padding:20px 12px;font-size:15px;line-height:1.7}
+.empty b{color:var(--ink)}
+.empty ol{margin:8px 0 0;padding-left:20px}
+.ed label,.cp label{font-size:14px}
+.ed .where{font-size:14px}
+.ed .row:first-child{position:sticky;top:46px;background:var(--bg);z-index:4;padding:6px 0}
+.leaflet-tooltip.place{font-size:14px;padding:4px 9px}
+.leaflet-tooltip.rg{font-size:14px}
+.leaflet-tooltip.mu{font-size:13px}
+.leaflet-bar.home a{width:auto;padding:0 8px;font-size:13px;font-weight:700;line-height:30px;background:var(--bg);color:var(--ink)}
+@media (max-width:760px){
+  #app{grid-template-rows:42% 58%}
+  #mapSize{display:inline-flex;align-items:center}
+  body.mapbig #app{grid-template-rows:72% 28%}
+  body.focus:not(.mapbig) #app{grid-template-rows:30% 70%}
+  header{padding:10px 14px 0}
+  .tabs{margin:10px -14px 0}
+  #dday{padding:10px 12px;margin-top:8px}
+  .bar{padding:10px 14px}
+  #hint,#filt{padding-left:14px;padding-right:14px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -160,17 +223,17 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
   <div id="map" aria-label="대한민국 지도"></div>
   <aside>
     <header>
-      <div class="top"><h1>여행 지도</h1><span id="live"><i></i><span id="liveT">연결 중…</span></span></div>
-      <div class="crumb" id="crumb"><span>대한민국 전체</span></div>
-      <div class="stats" id="stats"></div>
+      <div class="top"><h1>여행 지도</h1><span id="live"><i></i><span id="liveT">연결 중…</span></span><button class="b sm" id="mapSize" type="button">지도 크게</button></div>
       <button id="dday" type="button"><span class="who">우리 기념일</span><span class="days">사귄 날 설정하기 ›</span></button>
+      <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabCp" aria-selected="false">기념일 · 디데이</button></div>
     </header>
     <div class="bar">
-      <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search"><button class="b" id="qBtn">찾기</button></form>
+      <div class="where2"><div class="crumb" id="crumb"><span>대한민국 전체</span></div><div class="stats" id="stats"></div></div>
+      <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름으로 추가 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search" aria-label="장소 이름으로 찾아서 추가"><button class="b p" id="qBtn">찾기</button></form>
       <div id="res" aria-live="polite"></div>
-      <button class="b p" id="addBtn">+ 지도에서 직접 찍기</button>
+      <button class="b" id="addBtn">＋ 지도에서 직접 찍어 추가</button>
     </div>
-    <div id="hint">지역을 누르면 확대돼요.</div>
+    <div id="hint"></div>
     <div id="filt" hidden><input id="fq" type="search" placeholder="이름·기록 글 검색" aria-label="목록에서 검색" autocomplete="off"><select id="fy" aria-label="연도"><option value="">모든 연도</option></select></div>
     <div id="body"><div class="empty">불러오는 중…</div></div>
     <div class="note" id="note">지도 경계: 통계청 2013 (southkorea-maps)</div>
@@ -272,10 +335,10 @@ const pins=L.layerGroup().addTo(map);
 const icon=sel=>L.divIcon({className:'',html:`<div class="pin${sel?' sel':''}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
 // 라벨끼리·핀과 겹치지 않게 오른쪽→왼쪽→위→아래 중 빈 자리를 고르고, 자리가 없으면 눌렀을 때만 보이게
 const DIRS=[['right',[9,0]],['left',[-9,0]],['top',[0,-9]],['bottom',[0,9]]];
-function labelW(v){let w=0;for(const ch of (v.name||'새 장소'))w+=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(ch)?13.5:7.6;return w+6*7.6+24}
+function labelW(v){let w=0;for(const ch of (v.name||'새 장소'))w+=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(ch)?14.5:8.2;return w+6*8.2+26}
 function layoutLabels(list){
   const out=new Map();if(!current)return out;
-  const H=26,boxes=[],hit=(a)=>boxes.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]);
+  const H=28,sz=map.getSize(),boxes=[],hit=(a)=>a[0]<2||a[1]<2||a[2]>sz.x-2||a[3]>sz.y-2||boxes.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]);
   const pts=new Map(list.map(([id,v])=>[id,map.latLngToContainerPoint([v.lat,v.lng])]));
   list.forEach(([id])=>{const p=pts.get(id);boxes.push([p.x-9,p.y-9,p.x+9,p.y+9])});
   const open=list.filter(([,v])=>v.region===current)
@@ -288,7 +351,8 @@ function layoutLabels(list){
   });
   return out;
 }
-map.on('zoomend',()=>{if(current)drawPins()});
+let pinDrag=false;
+map.on('moveend',()=>{if(current&&!pinDrag)drawPins()});
 function drawPins(){
   pins.clearLayers();
   const list=[...visits.entries()];
@@ -298,7 +362,7 @@ function drawPins(){
   list.forEach(([id,v])=>{
     const drag=!readOnly&&id===selected;
     const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
-    if(drag)m.on('dragend',()=>moveTo(id,m.getLatLng()));
+    if(drag){m.on('dragstart',()=>{pinDrag=true});m.on('dragend',()=>{pinDrag=false;moveTo(id,m.getLatLng())})}
     const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(v.date)}</span>`;
     const d=lay.get(id);
     m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
@@ -339,6 +403,7 @@ function render(){
   $('stats').innerHTML=current?`<span><b>${shown.length}</b>곳</span>`:`<span><b>${visits.size}</b>곳</span><span><b>${Object.keys(c).length}</b>/17 지역</span>`;
   renderDday();
   document.body.classList.toggle('cpv',view==='couple');
+  $('tabMap').setAttribute('aria-selected',view!=='couple');$('tabCp').setAttribute('aria-selected',view==='couple');
   document.body.classList.toggle('edv',view!=='couple'&&!!selected);
   const f=view==='couple'||!!selected;if(document.body.classList.contains('focus')!==f){document.body.classList.toggle('focus',f);setTimeout(()=>map.invalidateSize(),50)}
   if(view==='couple')renderCouple();else if(selected)renderEditor();else renderList(shown);
@@ -350,7 +415,8 @@ function renderList(shown){
     $('clrF').onclick=()=>{fq='';fy='';$('fq').value='';$('fy').value='';render()};return;
   }
   if(!shown.length){
-    body.innerHTML=`<div class="empty">${current?esc(curSub||current)+'에 남긴 곳이 아직 없어요.':'아직 남긴 곳이 없어요.'}<br>위에서 장소 이름을 찾거나 지도에서 직접 찍어 보세요.</div>`;return;
+    body.innerHTML=`<div class="empty"><b>${current?esc(curSub||current)+'에 남긴 곳이 아직 없어요':'아직 남긴 곳이 없어요'}</b>
+      <ol><li>위 칸에 장소 이름을 쓰고 <b>찾기</b></li><li>또는 <b>지도에서 직접 찍어 추가</b></li><li>지도에서 지역을 누르면 확대돼요</li></ol></div>`;return;
   }
   const by={};
   const stats=!current&&!fq&&!fy&&visits.size>=2?statsHtml():'';
@@ -358,9 +424,9 @@ function renderList(shown){
   body.innerHTML=stats+Object.keys(by).sort((a,b)=>by[b].length-by[a].length).map(r=>`
     <div class="group">
       ${current?'':`<h3><span>${esc(r)}</span><button data-r="${esc(r)}">${by[r].length}곳 보기 ›</button></h3>`}
-      ${by[r].map(([id,v])=>`<button class="item" data-id="${esc(id)}"><span class="dot"></span><span>
+      ${by[r].map(([id,v])=>`<button class="item" data-id="${esc(id)}"><span class="dot"></span><span class="tx">
         <span class="nm">${esc(v.name)}</span>
-        <span class="mt"> ${yymmdd(v.date)}${v.sub?' · '+esc(v.sub):''}</span>
+        <span class="mt">${dnum(v.date)!=null?kdate(v.date):''}${v.sub?' · '+esc(v.sub):''}</span>
         ${v.note?`<span class="pv">${esc(v.note)}</span>`:''}</span>${v.photos.length?`<img class="th" src="/_blob/${esc(v.photos[0])}" alt="" loading="lazy">`:''}</button>`).join('')}
     </div>`).join('');
   body.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRegion(b.dataset.r));
@@ -642,8 +708,8 @@ $('srch').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.
 /* ---------- 추가 ---------- */
 function setAdding(on){
   adding=on;document.body.classList.toggle('adding',on);
-  const b=$('addBtn');b.classList.toggle('on',on);b.textContent=on?'찍기 취소':'+ 지도에서 직접 찍기';
-  $('hint').textContent=on?(current?'지도에서 다녀온 곳을 눌러 주세요. 확대할수록 정확해요.':'지도에서 다녀온 곳을 눌러 주세요. 먼저 지역을 눌러 확대하면 더 정확해요.'):'지역을 누르면 확대돼요.';
+  const b=$('addBtn');b.classList.toggle('on',on);b.textContent=on?'찍기 취소 (Esc)':'＋ 지도에서 직접 찍어 추가';
+  $('hint').textContent=on?(current?'지도에서 다녀온 곳을 눌러 주세요. 확대할수록 정확해요.':'지도에서 다녀온 곳을 눌러 주세요. 먼저 지역을 눌러 확대하면 더 정확해요.'):'';
 }
 $('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
 function place(ll,name){
@@ -692,6 +758,11 @@ function renderDday(){
   const nx=nextEvent();
   b.innerHTML=`<span class="who">${who}</span><span class="days">${n>0?n+'일째':'D'+(n-1)}</span>${nx?`<span class="nx">다음: ${esc(nx.t)} ${ddText(nx.left)}</span>`:''}`;
 }
+function setView(v){flush();if(v==='couple'&&selected==='new'){draft=null;selected=null}view=v;render()}
+$('tabMap').onclick=()=>setView('map');$('tabCp').onclick=()=>setView('couple');
+$('mapSize').onclick=()=>{const on=document.body.classList.toggle('mapbig');$('mapSize').textContent=on?'목록 크게':'지도 크게';setTimeout(()=>map.invalidateSize(),60)};
+const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar home');d.innerHTML='<a href="#" role="button" title="전국 보기" aria-label="전국 보기">전국</a>';L.DomEvent.on(d,'click',e=>{L.DomEvent.stop(e);showAll()});return d}});
+map.addControl(new HomeCtl());
 $('dday').onclick=()=>{flush();view=view==='couple'?'map':'couple';selected=selected==='new'?null:selected;render()};
 let cpTimer=null,cpPending=false;
 function renderCouple(){
