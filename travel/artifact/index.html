@@ -90,6 +90,8 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 .mk svg{display:block;width:30px;height:40px}
 .mk.grp svg{overflow:visible}
 .mk.grp text{font:800 13px/1 system-ui,sans-serif;fill:#fff}
+.ed .row.act{position:sticky;bottom:0;z-index:5;background:var(--bg);margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:0 -6px 12px -8px rgba(0,0,0,.25)}
+.ed .row.act #fSave{flex:1}
 .gpop{display:flex;flex-direction:column;gap:2px;min-width:160px}
 .gpop b{font-size:13px;color:var(--sub);padding:2px 10px 4px}
 .gpop button{all:unset;box-sizing:border-box;display:flex;align-items:center;cursor:pointer;padding:0 10px;border-radius:8px;font-size:15px;font-weight:600;color:var(--ink);min-height:44px}
@@ -662,7 +664,7 @@ function renderEditor(){
     <div class="more"><div class="where">다시 간 날</div><div id="fDates"></div><button class="b" type="button" id="addDate">＋ 다시 간 날 추가</button></div>
     <label>여행 기록<textarea id="fNote" maxlength="20000" placeholder="누구랑 갔는지, 뭘 먹었는지, 기억하고 싶은 것을 자유롭게 적어 보세요."></textarea></label>
     <div><div class="where" style="margin-bottom:6px">사진 <span id="phMsg"></span></div><div class="ph" id="ph"></div></div>
-    <div class="row">
+    <div class="row${isNew?' act':''}">
       ${isNew?'<button class="b p" id="fSave">저장</button><button class="b" id="fCancel">취소</button>'
              :'<button class="b danger" id="fDel">이 장소 지우기</button>'}
     </div>
