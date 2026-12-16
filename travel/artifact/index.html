@@ -91,8 +91,11 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 .mk.grp svg{overflow:visible}
 .mk.grp text{font:800 13px/1 system-ui,sans-serif;fill:#fff}
 .gpop{display:flex;flex-direction:column;gap:2px;min-width:160px}
-.gpop b{font-size:12px;color:var(--sub);padding:2px 4px 4px}
-.gpop button{all:unset;cursor:pointer;padding:9px 6px;border-radius:6px;font-size:14px;font-weight:600;color:var(--ink);min-height:24px}
+.gpop b{font-size:13px;color:var(--sub);padding:2px 10px 4px}
+.gpop button{all:unset;box-sizing:border-box;display:flex;align-items:center;cursor:pointer;padding:0 10px;border-radius:8px;font-size:15px;font-weight:600;color:var(--ink);min-height:44px}
+/* 지도 위 말풍선도 화면 색(다크 모드)에 맞게 */
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg);color:var(--ink);box-shadow:0 3px 14px rgba(0,0,0,.3)}
+.leaflet-popup-content{margin:10px 10px}
 .gpop button:hover,.gpop button:focus-visible{background:var(--soft,rgba(0,0,0,.06))}
 .gpop button span{color:var(--acc);margin-left:6px;font-weight:700;font-size:12px}
 .mk .ph{position:absolute;left:4px;top:3px;width:22px;height:22px;border-radius:50%;object-fit:cover;background:#fff}
