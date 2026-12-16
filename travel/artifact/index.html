@@ -424,13 +424,14 @@ function restyle(){
   spreadRg();
 }
 // 전국 지도: 시·도 이름끼리 겹치면(인천·경기, 세종·대전 등) 위·아래·옆으로 조금씩 비켜 놓기
-const RG_TRY=[[0,0],[0,-9],[0,9],[-12,0],[12,0],[0,-16],[0,16],[-16,-9],[16,-9],[-16,9],[16,9],[0,-24],[0,24],[-24,0],[24,0]];
+const RG_TRY=[[0,0],[0,-9],[0,9],[-12,0],[12,0],[0,-16],[0,16],[-16,-9],[16,-9],[-16,9],[16,9],[0,-24],[0,24],[-24,0],[24,0],[-28,-14],[28,-14],[-28,14],[28,14],[0,-32],[0,32],[-34,0],[34,0]];
 function spreadRg(){
   if(current)return;
   const tts=[];provLayers.forEach((l,n)=>{const t=l.getTooltip();if(t&&t.getElement()){t.options.offset=L.point(0,0);t.update();tts.push([n,t])}});
   // 다녀온 곳(숫자 있는) 이름을 먼저, 그다음 넓은 지역부터 자리 잡기
   const c=counts();tts.sort((a,b)=>(c[b[0]]||0)-(c[a[0]]||0));
-  const placed=[];
+  // 작게 줄어든 장소 핀(18×24, 아래 끝이 자리)도 피해서 놓기
+  const placed=[];pins.eachLayer(m=>{if(!m.getLatLng)return;const q=map.latLngToContainerPoint(m.getLatLng());placed.push([q.x-9,q.y-24,q.x+9,q.y])});
   tts.forEach(([,t])=>{
     // 화면 위치는 지도 좌표로 계산(확대 직후 DOM 위치가 아직 옛 자리일 수 있어서)
     const el=t.getElement(),q=map.latLngToContainerPoint(t.getLatLng()),w=el.offsetWidth,h=el.offsetHeight;
@@ -520,6 +521,7 @@ function drawPins(){
     m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-42],className:'place'});
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
   });
+  if(!current)spreadRg();
 }
 
 function drawGroup(id,v,d){
