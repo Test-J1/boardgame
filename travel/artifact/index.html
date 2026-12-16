@@ -95,6 +95,12 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
 #toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast .b{background:transparent;border-color:transparent;color:var(--acc);font-weight:800;flex:none}
 #toast .b:hover{background:rgba(127,127,127,.15)}
+/* 여러 번 방문 */
+.more{display:flex;flex-direction:column;gap:6px}
+.dr{display:flex;gap:6px}.dr input{flex:1}
+.dr .rm{flex:none;color:var(--sub)}
+.leaflet-tooltip.place .c{margin-left:5px;background:var(--acc);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
+.item .mt .cnt{color:var(--acc);font-weight:700}
 /* 통계 */
 .st{margin:6px 0 4px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
 .st summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;list-style:none}
@@ -270,7 +276,10 @@ let adding=false;
 let db=null, readOnly=false, local=false;
 let statsOpen=false;
 let fq='',fy='';         // 목록 검색어 · 연도
-const match=v=>(!fy||String(v.date).startsWith(fy))&&(!fq||(v.name+' '+v.note+' '+v.sub).toLowerCase().includes(fq));
+const isD=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
+const allDates=v=>[...new Set([v.date,...(v.dates||[])].filter(isD))].sort();   // 처음 간 날 + 다시 간 날들
+const lastDate=v=>{const a=allDates(v);return a[a.length-1]||v.date||''};
+const match=v=>(!fy||allDates(v).some(d=>d.startsWith(fy)))&&(!fq||(v.name+' '+v.note+' '+v.sub).toLowerCase().includes(fq));
 let curSub=null;           // 열린 구·군
 let view='map';            // 'map' | 'couple'
 let assets=null;           // 사진 올리기 (편집 권한 있을 때만)
@@ -342,7 +351,7 @@ function layoutLabels(list){
   const pts=new Map(list.map(([id,v])=>[id,map.latLngToContainerPoint([v.lat,v.lng])]));
   list.forEach(([id])=>{const p=pts.get(id);boxes.push([p.x-9,p.y-9,p.x+9,p.y+9])});
   const open=list.filter(([,v])=>v.region===current)
-    .sort((a,b)=>(b[0]===selected)-(a[0]===selected)||String(b[1].date).localeCompare(String(a[1].date)));
+    .sort((a,b)=>(b[0]===selected)-(a[0]===selected)||lastDate(b[1]).localeCompare(lastDate(a[1])));
   open.forEach(([id,v])=>{
     const p=pts.get(id),w=labelW(v);
     const cand={right:[p.x+9,p.y-H/2,p.x+9+w,p.y+H/2],left:[p.x-9-w,p.y-H/2,p.x-9,p.y+H/2],top:[p.x-w/2,p.y-9-H,p.x+w/2,p.y-9],bottom:[p.x-w/2,p.y+9,p.x+w/2,p.y+9+H]};
@@ -363,7 +372,8 @@ function drawPins(){
     const drag=!readOnly&&id===selected;
     const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
     if(drag){m.on('dragstart',()=>{pinDrag=true});m.on('dragend',()=>{pinDrag=false;moveTo(id,m.getLatLng())})}
-    const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(v.date)}</span>`;
+    const n=allDates(v).length;
+    const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(lastDate(v))}</span>${n>1?`<span class="c">${n}번</span>`:''}`;
     const d=lay.get(id);
     m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
@@ -420,13 +430,13 @@ function renderList(shown){
   }
   const by={};
   const stats=!current&&!fq&&!fy&&visits.size>=2?statsHtml():'';
-  shown.sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date))).forEach(([id,v])=>{(by[v.region]=by[v.region]||[]).push([id,v])});
+  shown.sort((a,b)=>lastDate(b[1]).localeCompare(lastDate(a[1]))).forEach(([id,v])=>{(by[v.region]=by[v.region]||[]).push([id,v])});
   body.innerHTML=stats+Object.keys(by).sort((a,b)=>by[b].length-by[a].length).map(r=>`
     <div class="group">
       ${current?'':`<h3><span>${esc(r)}</span><button data-r="${esc(r)}">${by[r].length}곳 보기 ›</button></h3>`}
       ${by[r].map(([id,v])=>`<button class="item" data-id="${esc(id)}"><span class="dot"></span><span class="tx">
         <span class="nm">${esc(v.name)}</span>
-        <span class="mt">${dnum(v.date)!=null?kdate(v.date):''}${v.sub?' · '+esc(v.sub):''}</span>
+        <span class="mt">${dnum(lastDate(v))!=null?kdate(lastDate(v)):''}${allDates(v).length>1?` · <b class="cnt">${allDates(v).length}번 갔어요</b>`:''}${v.sub?' · '+esc(v.sub):''}</span>
         ${v.note?`<span class="pv">${esc(v.note)}</span>`:''}</span>${v.photos.length?`<img class="th" src="/_blob/${esc(v.photos[0])}" alt="" loading="lazy">`:''}</button>`).join('')}
     </div>`).join('');
   body.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRegion(b.dataset.r));
@@ -442,7 +452,7 @@ function renderList(shown){
 // 우리 여행 통계: 연도별 · 지역별
 function statsHtml(){
   const all=[...visits.values()],yc={},rc={};
-  all.forEach(v=>{const y=String(v.date).slice(0,4);if(/^\d{4}$/.test(y))yc[y]=(yc[y]||0)+1;rc[v.region]=(rc[v.region]||0)+1});
+  all.forEach(v=>{new Set(allDates(v).map(d=>d.slice(0,4))).forEach(y=>{yc[y]=(yc[y]||0)+1});rc[v.region]=(rc[v.region]||0)+1});
   const ys=Object.keys(yc).sort().reverse(),rs=Object.keys(rc).sort((a,b)=>rc[b]-rc[a]).slice(0,6);
   const my=Math.max(1,...Object.values(yc)),mr=Math.max(1,...Object.values(rc));
   const photos=all.reduce((n,v)=>n+(v.photos||[]).length,0);
@@ -455,11 +465,11 @@ function statsHtml(){
 // 검색칸은 다시 그리지 않고, 연도 목록만 데이터에 맞춰 갱신
 function syncFilter(){
   const f=$('filt');f.hidden=visits.size<2&&!fq&&!fy;
-  const ys=[...new Set([...visits.values()].map(v=>String(v.date).slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+  const ys=[...new Set([...visits.values()].flatMap(v=>allDates(v).map(d=>d.slice(0,4))))].sort().reverse();
   const sel=$('fy'),key=ys.join(',');
   if(sel.dataset.k!==key){
     sel.dataset.k=key;
-    sel.innerHTML='<option value="">모든 연도</option>'+ys.map(y=>`<option value="${y}">${y}년 (${[...visits.values()].filter(v=>String(v.date).startsWith(y)).length})</option>`).join('');
+    sel.innerHTML='<option value="">모든 연도</option>'+ys.map(y=>`<option value="${y}">${y}년 (${[...visits.values()].filter(v=>allDates(v).some(d=>d.startsWith(y))).length})</option>`).join('');
     if(fy&&!ys.includes(fy))fy='';sel.value=fy;
   }
 }
@@ -486,7 +496,8 @@ function renderEditor(){
     <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
-    <label>다녀온 날<input id="fDate" type="date"></label>
+    <label>처음 간 날<input id="fDate" type="date"></label>
+    <div class="more"><div class="where">다시 간 날</div><div id="fDates"></div><button class="b" type="button" id="addDate">＋ 다시 간 날 추가</button></div>
     <label>여행 기록<textarea id="fNote" maxlength="20000" placeholder="누구랑 갔는지, 뭘 먹었는지, 기억하고 싶은 것을 자유롭게 적어 보세요."></textarea></label>
     <div><div class="where" style="margin-bottom:6px">사진 <span id="phMsg"></span></div><div class="ph" id="ph"></div></div>
     <div class="row">
@@ -496,6 +507,10 @@ function renderEditor(){
     <div class="confirm" id="cf"><span>정말 지울까요? 기록과 사진도 함께 지워져요.</span><button class="b danger" id="cfYes">지우기</button><button class="b" id="cfNo">그대로 두기</button></div>
   </div>`;
   $('fName').value=v.name||'';$('fDate').value=v.date||today();$('fNote').value=v.note||'';
+  drawDates(v.dates||[]);
+  $('addDate').hidden=readOnly;
+  $('addDate').onclick=()=>{const box=$('fDates');box.insertAdjacentHTML('beforeend',dateRow(today()));const ins=box.querySelectorAll('input');ins[ins.length-1].focus();box.dispatchEvent(new Event('input'))};
+  $('fDates').addEventListener('click',e=>{const b=e.target.closest('.rm');if(!b)return;b.parentElement.remove();$('fDates').dispatchEvent(new Event('input'))});
   [$('fName'),$('fDate'),$('fNote')].forEach(el=>{el.disabled=readOnly});
   drawPhotos(v,isNew);
   $('edBack').onclick=()=>{flush();if(selected==='new'){draft=null}selected=null;render()};
@@ -505,19 +520,24 @@ function renderEditor(){
     $('fName').addEventListener('input',()=>{draft.name=$('fName').value;drawPins()});
     if(v.name)$('fName').value=v.name;
     $('fDate').addEventListener('input',()=>{draft.date=$('fDate').value;drawPins()});
+    $('fDates').addEventListener('input',()=>{draft.dates=readDates();drawPins()});
     setTimeout(()=>(v.name?$('fNote'):$('fName')).focus(),60);
   }else{
-    ['fName','fDate','fNote'].forEach(k=>$(k).addEventListener('input',queueSave));
+    ['fName','fDate','fNote','fDates'].forEach(k=>$(k).addEventListener('input',queueSave));
     $('fDel').onclick=()=>$('cf').classList.add('show');
     $('cfNo').onclick=()=>$('cf').classList.remove('show');
     $('cfYes').onclick=remove;
     showSaved(v.updated);
   }
 }
+const dateRow=d=>`<div class="dr"><input type="date" value="${esc(d)}" aria-label="다시 간 날"${readOnly?' disabled':''}>${readOnly?'':'<button class="b rm" type="button" aria-label="이 날 빼기">빼기</button>'}</div>`;
+function drawDates(ds){$('fDates').innerHTML=ds.filter(isD).map(dateRow).join('')}
+function readDates(){return [...$('fDates').querySelectorAll('input')].map(i=>i.value).filter(isD).slice(0,100)}
 // 다른 기기에서 바뀐 내용을 반영하되, 지금 쓰고 있는 칸은 건드리지 않음
 function patchEditor(v){
   if(selected==='new'||pending)return;
   [['fName','name'],['fDate','date'],['fNote','note']].forEach(([id,k])=>{const el=$(id);if(el&&document.activeElement!==el&&el.value!==(v[k]||''))el.value=v[k]||''});
+  if($('fDates')&&!$('fDates').contains(document.activeElement)&&readDates().join()!==(v.dates||[]).join())drawDates(v.dates||[]);
   showSaved(v.updated);
   drawPhotos(v,false);
 }
@@ -525,7 +545,7 @@ function showSaved(t){const s=$('saved');if(!s)return;s.textContent=t?'저장됨
 
 /* ---------- 저장 ---------- */
 let pending=null,timer=null,writing=Promise.resolve();
-function readForm(){return{name:$('fName').value.trim().slice(0,60),date:$('fDate').value,note:$('fNote').value.slice(0,20000)}}
+function readForm(){return{name:$('fName').value.trim().slice(0,60),date:$('fDate').value,note:$('fNote').value.slice(0,20000),dates:readDates()}}
 function queueSave(){
   if(readOnly)return;
   pending=selected;$('saved').textContent='쓰는 중…';
@@ -715,7 +735,7 @@ $('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
 function place(ll,name){
   setAdding(false);flush();
   const loc=locate(ll.lat,ll.lng);
-  draft={name:name||'',date:today(),note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
+  draft={name:name||'',date:today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
   selected='new';edId=null;
   const go=name?()=>map.flyTo(ll,12,{duration:.6}):null;
   if(current!==loc.region)openRegion(loc.region,go);else{render();if(go)go()}
@@ -818,7 +838,7 @@ function cleanCouple(v){
 function setLive(kind,text){const l=$('live');l.className=kind;$('liveT').textContent=text}
 function valid(v){return v&&typeof v.name==='string'&&isFinite(v.lat)&&isFinite(v.lng)&&typeof v.region==='string'}
 const okId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(x);
-function clean(v){return{photos:Array.isArray(v.photos)?v.photos.filter(okId).slice(0,20):[],name:String(v.name).slice(0,60),date:String(v.date||'').slice(0,10),note:String(v.note||'').slice(0,20000),lat:+v.lat,lng:+v.lng,region:String(v.region),sub:String(v.sub||''),updated:+v.updated||0}}
+function clean(v){return{dates:Array.isArray(v.dates)?v.dates.filter(isD).slice(0,100):[],photos:Array.isArray(v.photos)?v.photos.filter(okId).slice(0,20):[],name:String(v.name).slice(0,60),date:String(v.date||'').slice(0,10),note:String(v.note||'').slice(0,20000),lat:+v.lat,lng:+v.lng,region:String(v.region),sub:String(v.sub||''),updated:+v.updated||0}}
 function saveLocal(){try{localStorage.setItem('travel-map-v1',JSON.stringify([...visits.entries()]))}catch(e){}}
 function useLocal(){
   local=true;setLive('warn','이 기기에만 저장');
