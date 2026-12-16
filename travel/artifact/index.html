@@ -39,6 +39,15 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 #res .r{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 10px;border-radius:9px;font-size:15px;font-weight:700}
 #res .r:hover,#res .r:focus-visible{background:var(--soft)}
 #res .r small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+#res .ri{display:flex;align-items:flex-start;gap:4px;border-radius:9px}
+#res .ri+.ri{border-top:1px solid var(--line);border-radius:0}
+#res .ri .r{flex:1}
+#res .r .kd{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:var(--soft);color:var(--sub);font-size:12px;font-weight:600;vertical-align:2px}
+#res .r .ds{display:block;margin-top:4px;font-weight:400;font-size:14px;line-height:1.5;color:var(--ink)}
+#res .r .inf{display:block;margin-top:3px;font-weight:400;font-size:13px;color:var(--sub)}
+#res .pl{flex:none;display:flex;align-items:center;min-height:44px;padding:0 8px;font-size:13px;font-weight:600;color:var(--acc);text-decoration:none;white-space:nowrap}
+#res .pl:hover,#res .pl:focus-visible{text-decoration:underline}
+#res .msg small{color:var(--sub);font-size:12px}
 #res .msg{font-size:13px;color:var(--sub);padding:4px 2px}
 #res .msg a{color:var(--acc)}
 button.b{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -895,16 +904,23 @@ async function findPlace(q){
   const prompt=`대한민국 안의 장소 "${q}"의 정확한 위치를 찾아 주세요.
 ${canWeb?'웹 검색으로 공식 주소와 좌표를 확인하세요.':''}
 같은 이름이 여러 곳이면 가능성 높은 순서로 최대 4곳까지.
-JSON 배열만 답하세요. 각 항목: {"name":"정식 장소 이름","address":"도로명 또는 지번 주소","lat":위도(소수 5자리 이상),"lng":경도(소수 5자리 이상)}
-예: [{"name":"부산시민공원","address":"부산광역시 부산진구 시민공원로 73","lat":35.16852,"lng":129.05741}]
+각 장소가 어떤 곳인지도 짧게 알려 주세요(모르는 값은 빈 문자열, 지어내지 말 것).
+JSON 배열만 답하세요. 각 항목: {"name":"정식 장소 이름","address":"도로명 또는 지번 주소","lat":위도(소수 5자리 이상),"lng":경도(소수 5자리 이상),"kind":"공원·카페·맛집·숙소·관광지·쇼핑·전시·기타 중 하나","desc":"어떤 곳인지 한두 문장(70자 이내)","hours":"운영 시간(짧게)","fee":"입장료·가격대(짧게)"}
+예: [{"name":"부산시민공원","address":"부산광역시 부산진구 시민공원로 73","lat":35.16852,"lng":129.05741,"kind":"공원","desc":"옛 미군 하야리아 부대 자리에 만든 도심 공원. 산책로와 잔디광장이 넓어요.","hours":"05:00~24:00","fee":"무료"}]
 찾을 수 없으면 [] 만 답하세요.`;
   try{
     const out=await sample.json(prompt,{signal:qCtl.signal,...(canWeb?{webSearch:true}:{})});
-    const list=(Array.isArray(out)?out:[]).map(o=>({name:String(o?.name||'').slice(0,60),address:String(o?.address||'').slice(0,120),lat:+o?.lat,lng:+o?.lng}))
+    const S=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+    const list=(Array.isArray(out)?out:[]).map(o=>({name:String(o?.name||'').slice(0,60),address:String(o?.address||'').slice(0,120),lat:+o?.lat,lng:+o?.lng,kind:S(o?.kind,10),desc:S(o?.desc,120),hours:S(o?.hours,40),fee:S(o?.fee,40)}))
       .filter(o=>o.name&&isFinite(o.lat)&&isFinite(o.lng)&&inKorea(o.lat,o.lng)).slice(0,4);
     if(!list.length){res.innerHTML='<div class="msg">찾지 못했어요. 이름을 조금 다르게 쓰거나 지도에서 직접 찍어 주세요.</div>';return}
-    res.innerHTML=list.map((o,i)=>`<button class="r" data-i="${i}">${esc(o.name)}<small>${esc(o.address)}</small></button>`).join('')
-      +'<div class="msg">고르면 그 자리에 핀을 꽂아요. 위치가 조금 다르면 핀을 끌어서 옮기세요.</div>';
+    // 장소 정보 + 사진은 이 페이지에 띄울 수 없어서 네이버 이미지 검색으로 연결
+    const imgUrl=o=>'https://search.naver.com/search.naver?where=image&query='+encodeURIComponent((o.address.split(' ').slice(0,2).join(' ')+' '+o.name).trim());
+    const hasInfo=list.some(o=>o.desc||o.hours||o.fee);
+    res.innerHTML=list.map((o,i)=>{
+      const inf=[o.hours&&'🕐 '+o.hours,o.fee].filter(Boolean).map(esc).join(' · ');
+      return `<div class="ri"><button class="r" data-i="${i}"><span class="nm">${esc(o.name)}${o.kind?`<span class="kd">${esc(o.kind)}</span>`:''}</span><small>${esc(o.address)}</small>${o.desc?`<span class="ds">${esc(o.desc)}</span>`:''}${inf?`<span class="inf">${inf}</span>`:''}</button><a class="pl" href="${esc(imgUrl(o))}" target="_blank" rel="noopener noreferrer" aria-label="${esc(o.name)} 사진 보기 (새 창)">사진 보기 ↗</a></div>`}).join('')
+      +`<div class="msg">고르면 그 자리에 핀을 꽂아요. 위치가 조금 다르면 핀을 끌어서 옮기세요.${hasInfo?'<br><small>소개·시간·요금은 웹 검색 요약이라 틀리거나 오래됐을 수 있어요.</small>':''}</div>`;
     res.querySelectorAll('.r').forEach(b=>b.onclick=()=>{
       const o=list[b.dataset.i];res.innerHTML='';$('q').value='';
       place(L.latLng(o.lat,o.lng),o.name);
