@@ -141,7 +141,11 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 .big{text-align:center;padding:18px 10px;border-radius:14px;background:var(--acc-soft)}
 .big b{display:block;font-size:40px;line-height:1.1;color:var(--acc);font-variant-numeric:tabular-nums}
 .big span{font-size:14px;color:var(--sub)}
-.cp h3{margin:6px 0 0;font-size:14px}
+.cp h3{margin:6px 0 0;font-size:15px}
+.cpset{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.cpset summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font-weight:700;font-size:15px;color:var(--sub)}
+.cpset[open]{padding-bottom:12px}.cpset[open] summary{color:var(--ink)}
+.cpset .two{margin-bottom:10px}
 .dl{display:flex;flex-direction:column}
 .dl .r{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px}
 .dl .r .t{flex:1}
@@ -791,16 +795,17 @@ function renderCouple(){
   const body=$('body');
   if(!body.querySelector('.cp')){
     body.innerHTML=`<div class="cp">
-      <div class="row"><button class="b" id="cpBack">‹ 지도 기록</button></div>
-      <div class="two"><label>나<input id="cA" maxlength="20" placeholder="이름"></label><span class="heart">♥</span><label>너<input id="cB" maxlength="20" placeholder="이름"></label></div>
-      <label>사귄 날 (처음 만난 날)<input id="cS" type="date"></label>
       <div class="big" id="cpBig"></div>
-      <h3>다가오는 기념일</h3><div class="dl" id="cpMiles"></div>
       <h3>우리 디데이</h3>
-      <form class="addev" id="evForm"><input id="evT" maxlength="30" placeholder="예: 제주 여행, 생일" required><input id="evD" type="date" required><button class="b p">추가</button></form>
       <div class="dl" id="cpEv"></div>
+      <form class="addev" id="evForm"><input id="evT" maxlength="30" placeholder="기다리는 날 (예: 제주 여행, 생일)" required aria-label="디데이 이름"><input id="evD" type="date" required aria-label="디데이 날짜"><button class="b p">추가</button></form>
+      <h3>다가오는 기념일</h3><div class="dl" id="cpMiles"></div>
+      <details class="cpset" id="cpSet"${couple.since?'':' open'}><summary>이름 · 사귄 날 ${couple.since?'바꾸기':'설정'}</summary>
+        <div class="two"><label>나<input id="cA" maxlength="20" placeholder="이름"></label><span class="heart">♥</span><label>너<input id="cB" maxlength="20" placeholder="이름"></label></div>
+        <label>사귄 날 (처음 만난 날)<input id="cS" type="date"></label>
+      </details>
     </div>`;
-    $('cpBack').onclick=()=>{view='map';render()};
+    if(!couple.since)setTimeout(()=>$('cpSet').scrollIntoView({block:'nearest'}),50);
     [['cA','a'],['cB','b'],['cS','since']].forEach(([id,k])=>{$(id).disabled=readOnly;$(id).addEventListener('input',()=>{couple={...couple,[k]:$(id).value.slice(0,k==='since'?10:20)};renderCpInfo();renderDday();saveCouple()})});
     $('evForm').addEventListener('submit',e=>{
       e.preventDefault();if(readOnly)return;
@@ -814,7 +819,7 @@ function renderCouple(){
 }
 function renderCpInfo(){
   const n=together();
-  $('cpBig').innerHTML=n==null?'<span>사귄 날을 넣으면 함께한 날을 세어 드려요</span>'
+  $('cpBig').innerHTML=n==null?'<span>아래 <b>이름 · 사귄 날 설정</b>에서 사귄 날을 넣으면<br>함께한 날과 100일·주년을 세어 드려요</span>'
     :`<span>${esc(couple.a||'우리')}${couple.b?' ♥ '+esc(couple.b):''} 함께한 지</span><b>${n>0?n+'일':'D'+(n-1)}</b><span>${kdate(couple.since)}부터</span>`;
   const ms=milestones();
   $('cpMiles').innerHTML=ms.length?ms.map(m=>`<div class="r"><span class="t">${esc(m.t)}<small>${kdate(dstr(m.d))}</small></span><span class="dd${m.left<0?' past':''}">${ddText(m.left)}</span></div>`).join(''):'<div class="r"><span class="t"><small>사귄 날을 넣으면 100일, 1주년 같은 날을 계산해요</small></span></div>';
