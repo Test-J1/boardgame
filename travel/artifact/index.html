@@ -421,7 +421,27 @@ function restyle(){
     l.unbindTooltip();
     if(!current)l.bindTooltip(esc(SHORT[n]||n)+(k?`<span class="n">${k}</span>`:''),{permanent:true,direction:'center',className:'rg',interactive:false});
   });
+  spreadRg();
 }
+// 전국 지도: 시·도 이름끼리 겹치면(인천·경기, 세종·대전 등) 위·아래·옆으로 조금씩 비켜 놓기
+const RG_TRY=[[0,0],[0,-9],[0,9],[-12,0],[12,0],[0,-16],[0,16],[-16,-9],[16,-9],[-16,9],[16,9],[0,-24],[0,24],[-24,0],[24,0]];
+function spreadRg(){
+  if(current)return;
+  const tts=[];provLayers.forEach((l,n)=>{const t=l.getTooltip();if(t&&t.getElement()){t.options.offset=L.point(0,0);t.update();tts.push([n,t])}});
+  // 다녀온 곳(숫자 있는) 이름을 먼저, 그다음 넓은 지역부터 자리 잡기
+  const c=counts();tts.sort((a,b)=>(c[b[0]]||0)-(c[a[0]]||0));
+  const placed=[];
+  tts.forEach(([,t])=>{
+    // 화면 위치는 지도 좌표로 계산(확대 직후 DOM 위치가 아직 옛 자리일 수 있어서)
+    const el=t.getElement(),q=map.latLngToContainerPoint(t.getLatLng()),w=el.offsetWidth,h=el.offsetHeight;
+    const r={left:q.x-w/2,right:q.x+w/2,top:q.y-h/2,bottom:q.y+h/2};
+    const ok=([dx,dy])=>!placed.some(p=>r.left+dx+1<p[2]&&r.right+dx-1>p[0]&&r.top+dy+1<p[3]&&r.bottom+dy-1>p[1]);
+    const d=RG_TRY.find(ok)||[0,0];
+    if(d[0]||d[1]){t.options.offset=L.point(d[0],d[1]);t.update()}
+    placed.push([r.left+d[0],r.top+d[1],r.right+d[0],r.bottom+d[1]]);
+  });
+}
+map.on('zoomend',()=>{if(!current)spreadRg()});
 function drawMuni(){
   muni.clearLayers();
   if(!current)return;
