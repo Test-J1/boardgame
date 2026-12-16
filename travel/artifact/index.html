@@ -90,6 +90,11 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
 .adding .leaflet-container,.adding .leaflet-interactive{cursor:crosshair}
 .leaflet-control-zoom a{background:var(--bg);color:var(--ink);border-color:var(--line)}
 .note{font-size:12px;color:var(--sub);padding:8px 18px;border-top:1px solid var(--line)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2500;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 6px 6px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 24px);font-size:15px}
+#toast[hidden]{display:none}
+#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast .b{background:transparent;border-color:transparent;color:var(--acc);font-weight:800;flex:none}
+#toast .b:hover{background:rgba(127,127,127,.15)}
 /* 사진 */
 .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
 .ph button{all:unset;cursor:pointer;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px;border:1px dashed var(--line)}
@@ -168,6 +173,7 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
   </div>
 </div>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
+<div id="toast" role="status" aria-live="polite" hidden><span id="toastT"></span><button class="b" id="toastU">되돌리기</button></div>
 
 <script src="leaflet.js"></script>
 <script src="geo.js"></script>
@@ -459,11 +465,28 @@ function createNew(){
   write(id,rec);
   render();
 }
+// 지운 장소는 8초 동안 되돌릴 수 있음. 사진은 그 뒤에 지움
+let undo=null;
+function finishUndo(){
+  if(!undo)return;clearTimeout(undo.timer);
+  const photos=undo.rec.photos||[];undo=null;$('toast').hidden=true;
+  if(assets&&photos.length)writing=writing.then(async()=>{for(const p of photos)await assets.delete(p).catch(()=>{})});
+}
 function remove(){
-  const id=selected,photos=(visits.get(id)||{}).photos||[];visits.delete(id);selected=null;
-  writing=writing.then(async()=>{try{if(db)await db.doc('visits/'+id).delete();else saveLocal();if(assets)for(const p of photos)await assets.delete(p).catch(()=>{})}catch(e){onWriteError(e)}});
+  const id=selected,rec=visits.get(id);if(!rec)return;
+  finishUndo();
+  visits.delete(id);selected=null;
+  writing=writing.then(async()=>{try{if(db)await db.doc('visits/'+id).delete();else saveLocal()}catch(e){onWriteError(e)}});
+  undo={id,rec,timer:setTimeout(finishUndo,8000)};
+  $('toastT').textContent=`‘${rec.name}’을(를) 지웠어요`;$('toast').hidden=false;
   render();
 }
+$('toastU').onclick=()=>{
+  if(!undo)return;clearTimeout(undo.timer);
+  const {id,rec}=undo;undo=null;$('toast').hidden=true;
+  const back={...rec,updated:Date.now()};
+  visits.set(id,back);write(id,back);select(id);
+};
 
 /* ---------- 사진 ---------- */
 let upBusy=false;
