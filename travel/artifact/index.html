@@ -11,7 +11,7 @@
   --bg:light-dark(#ffffff,#14171c);--ink:light-dark(#16191f,#eef0f3);--sub:light-dark(#4a5361,#aeb7c4);
   --line:light-dark(#e4e7ec,#2a2f38);--soft:light-dark(#f4f5f7,#1c2027);
   --sea:light-dark(#cfe3ee,#0f2433);--land:light-dark(#fbfaf6,#232a33);--edge:light-dark(#8b93a1,#5b6575);
-  --acc:#e4572e;--acc-ink:#fff;--acc-soft:light-dark(#fde4db,#4a2418);--visited:light-dark(#f7b49a,#8a3d24)}
+  --acc:#e4572e;--acc-ink:#fff;--road:light-dark(#e0c9a6,#5a4c3a);--road-x:light-dark(#e8a33d,#b07a2a);--rail:light-dark(#7a8290,#8b93a1);--river:light-dark(#8ec3e0,#24506e);--acc-soft:light-dark(#fde4db,#4a2418);--visited:light-dark(#f7b49a,#8a3d24)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -86,8 +86,13 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 .leaflet-tooltip.rg{background:transparent;border:0;box-shadow:none;padding:0;font-size:13px;font-weight:800;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 4px var(--land)}
 .leaflet-tooltip.rg .n{display:inline-block;margin-left:4px;background:var(--acc);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;text-shadow:none}
 .leaflet-tooltip.mu{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;color:var(--sub);text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
-.pin{width:16px;height:16px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-.pin.sel{width:22px;height:22px;margin:-3px;background:var(--ink)}
+.mk{position:relative;width:30px;height:40px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transform-origin:50% 100%;transition:transform .15s}
+.mk svg{display:block;width:30px;height:40px}
+.mk .ph{position:absolute;left:4px;top:3px;width:22px;height:22px;border-radius:50%;object-fit:cover;background:#fff}
+.mk.sel{transform:scale(1.3)}
+.mk.sel path.b{fill:var(--ink)}
+.mk:hover{transform:scale(1.12)}.mk.sel:hover{transform:scale(1.3)}
+.mk.new path.b{fill:var(--ink)}
 .adding .leaflet-container,.adding .leaflet-interactive{cursor:crosshair}
 .leaflet-control-zoom a{background:var(--bg);color:var(--ink);border-color:var(--line)}
 .note{font-size:12px;color:var(--sub);padding:8px 18px;border-top:1px solid var(--line)}
@@ -127,6 +132,14 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 #lb .ctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px 16px;color:#fff;align-items:center}
 #lb .ctl .b{background:#20242c;color:#fff;border-color:#3a404c}
 #lb .ctl .cnt{font-size:14px;min-width:60px;text-align:center}
+#lb .cap{width:100%;text-align:center;font-size:16px;font-weight:700}
+.al{padding:8px 6px}
+.al h3{margin:14px 2px 8px;font-size:15px}
+.ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.ag button{all:unset;cursor:pointer;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--soft)}
+.ag button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.ag img{width:100%;height:100%;object-fit:cover;display:block}
+.ag span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 디데이 */
 #dday{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--acc-soft);width:100%}
 #dday:focus-visible{outline:2px solid var(--acc)}
@@ -174,7 +187,7 @@ button.b.sm{min-height:36px;padding:0 10px;font-size:13px}
 #dday{margin-top:10px;padding:12px 14px}
 #dday .who,#dday .days{font-size:16px}
 #dday .nx{font-size:14px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 0;border-bottom:1px solid var(--line)}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;margin:12px 0 0;border-bottom:1px solid var(--line)}
 .tabs button{all:unset;cursor:pointer;text-align:center;min-height:46px;font-size:15px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -214,6 +227,8 @@ header{position:static}
 .leaflet-tooltip.place{font-size:14px;padding:4px 9px}
 .leaflet-tooltip.rg{font-size:14px}
 .leaflet-tooltip.mu{font-size:13px}
+.leaflet-tooltip.dg{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;font-weight:600;color:var(--sub);opacity:.95;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
+.leaflet-tooltip.dg:before{display:none}
 .leaflet-bar.home a{width:auto;padding:0 8px;font-size:13px;font-weight:700;line-height:30px;background:var(--bg);color:var(--ink)}
 @media (max-width:760px){
   #app{grid-template-rows:42% 58%}
@@ -237,7 +252,7 @@ header{position:static}
       <div class="top"><h1>여행 지도</h1><span id="live"><i></i><span id="liveT">연결 중…</span></span><button class="b sm" id="mapSize" type="button">지도 크게</button></div>
       <button id="dday" type="button"><span class="who">우리 기념일</span><span class="days">사귄 날 설정하기 ›</span></button>
     </header>
-    <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabCp" aria-selected="false">기념일 · 디데이</button></div>
+    <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabAl" aria-selected="false">앨범</button><button role="tab" id="tabCp" aria-selected="false">기념일</button></div>
     <div class="bar">
       <div class="where2"><div class="crumb" id="crumb"><span>대한민국 전체</span></div><div class="stats" id="stats"></div></div>
       <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름으로 추가 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search" aria-label="장소 이름으로 찾아서 추가"><button class="b p" id="qBtn">찾기</button></form>
@@ -253,8 +268,9 @@ header{position:static}
 <div id="lb" role="dialog" aria-label="사진 크게 보기">
   <div class="img"><img id="lbImg" alt=""></div>
   <div class="ctl">
+    <div class="cap" id="lbCap"></div>
     <button class="b" id="lbPrev">‹ 이전</button><span class="cnt" id="lbCnt"></span><button class="b" id="lbNext">다음 ›</button>
-    <button class="b" id="lbDel">사진 지우기</button><button class="b" id="lbClose">닫기</button>
+    <button class="b" id="lbGo">이 장소 보기</button><button class="b" id="lbDel">사진 지우기</button><button class="b" id="lbClose">닫기</button>
   </div>
 </div>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
@@ -324,6 +340,57 @@ const muni=L.geoJSON(null,{
   }
 }).addTo(map);
 map.on('click',e=>{if(adding)place(e.latlng)});
+// 도로·철도·강 (자세한 지도 자료를 받은 뒤 그림) — 경계 위, 핀 아래 전용 층
+map.createPane('lines');map.getPane('lines').style.zIndex=410;map.getPane('lines').style.pointerEvents='none';
+const roads=L.geoJSON(null,{pane:'lines',interactive:false,style:f=>f.properties.x?{color:css('--road-x'),weight:2.2,opacity:.9}:{color:css('--road'),weight:1.2,opacity:.85}});
+const rails=L.geoJSON(null,{pane:'lines',interactive:false,style:()=>({color:css('--rail'),weight:1.3,dashArray:'5 4',opacity:.8})});
+const rivers=L.geoJSON(null,{pane:'lines',interactive:false,style:()=>({color:css('--river'),weight:2,opacity:.9})});
+const dong=L.geoJSON(null,{pane:'lines',interactive:false,style:()=>({color:css('--edge'),weight:.5,opacity:.55,dashArray:'1 3',fill:false})});
+let DONG=null,dongLoading=false;
+function drawLines(){
+  const z=map.getZoom();
+  [[rivers,7],[roads,8],[rails,9]].forEach(([l,minz])=>{if(z>=minz){if(!map.hasLayer(l))l.addTo(map)}else if(map.hasLayer(l))l.remove()});
+  drawDong();
+}
+const dongTips=L.layerGroup().addTo(map);
+function drawDong(){
+  dong.clearLayers();dongTips.clearLayers();
+  if(!current||map.getZoom()<12)return;
+  if(!DONG){if(!dongLoading){dongLoading=true;fetch('geo-dong.json').then(r=>r.json()).then(d=>{DONG=d;drawDong()}).catch(()=>{})}return}
+  const code=provLayers.get(current).feature.properties.c,bd=map.getBounds().pad(.2);
+  const fs=DONG.features.filter(f=>f.properties.c===code);
+  dong.addData({type:'FeatureCollection',features:fs});
+  if(!map.hasLayer(dong))dong.addTo(map);
+  if(map.getZoom()>=13){
+    // 이름표 자리: 동 중심이 화면 밖이면(많이 확대했을 때) 화면에 보이는 부분의 가운데로
+    const vb=map.getBounds();let n=0;
+    dong.eachLayer(l=>{
+      if(n>=160)return;const lb=l.getBounds();if(!vb.intersects(lb))return;
+      let c=lb.getCenter();
+      if(!vb.contains(c)||!inPoly(c,l)){
+        const s=Math.max(lb.getSouth(),vb.getSouth()),w=Math.max(lb.getWest(),vb.getWest()),nn=Math.min(lb.getNorth(),vb.getNorth()),e=Math.min(lb.getEast(),vb.getEast());
+        // 보이는 부분 안에서 동 안쪽에 들어가는 점을 가운데부터 찾아요
+        let best=null,bd2=1e9;const cy=(s+nn)/2,cx=(w+e)/2;
+        for(let i=1;i<8;i++)for(let j=1;j<8;j++){const q=L.latLng(s+(nn-s)*i/8,w+(e-w)*j/8),d=(i-4)**2+(j-4)**2;if(d<bd2&&inPoly(q,l)){best=q;bd2=d}}
+        if(!best)return;c=best;
+      }
+      n++;L.tooltip({permanent:true,direction:'center',className:'dg',interactive:false}).setLatLng(c).setContent(esc(l.feature.properties.n)).addTo(dongTips);
+    });
+  }
+}
+function inPoly(pt,l){
+  const x=pt.lng,y=pt.lat;let ins=false;
+  const walk=a=>{if(a.length&&a[0].lat!==undefined){for(let i=0,j=a.length-1;i<a.length;j=i++){const xi=a[i].lng,yi=a[i].lat,xj=a[j].lng,yj=a[j].lat;if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)ins=!ins}}else a.forEach(walk)};
+  walk(l.getLatLngs());return ins;
+}
+map.on('zoomend moveend',()=>{if(!pinDrag)drawLines()});
+fetch('geo-detail.json').then(r=>r.json()).then(d=>{
+  if(!d||!d.P||!d.M)return;
+  GEO.P=d.P;GEO.M=d.M;
+  prov.clearLayers();provLayers.clear();prov.addData(GEO.P);
+  roads.addData(d.R);rails.addData(d.T);rivers.addData(d.W);
+  render();drawLines();
+}).catch(()=>{});
 
 function counts(){const c={};visits.forEach(v=>{c[v.region]=(c[v.region]||0)+1});return c}
 function restyle(){
@@ -346,20 +413,26 @@ function drawMuni(){
 
 /* ---------- 장소 핀 ---------- */
 const pins=L.layerGroup().addTo(map);
-const icon=sel=>L.divIcon({className:'',html:`<div class="pin${sel?' sel':''}"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
+// 물방울 핀: 사진이 있으면 첫 사진, 없으면 하트
+const HEART='<path d="M15 21.5s-6-3.7-6-8a3.3 3.3 0 0 1 6-1.9 3.3 3.3 0 0 1 6 1.9c0 4.3-6 8-6 8z" fill="#fff"/>';
+const icon=(sel,v,isNew)=>{
+  const ph=v&&v.photos&&v.photos[0];
+  return L.divIcon({className:'',iconSize:[30,40],iconAnchor:[15,40],
+    html:`<div class="mk${sel?' sel':''}${isNew?' new':''}"><svg viewBox="0 0 30 40" aria-hidden="true"><path class="b" d="M15 39C15 39 28 25 28 15A13 13 0 0 0 2 15C2 25 15 39 15 39Z" fill="#e4572e" stroke="#fff" stroke-width="2.2"/>${ph?'':HEART}</svg>${ph?`<img class="ph" src="/_blob/${esc(ph)}" alt="">`:''}</div>`});
+};
 // 라벨끼리·핀과 겹치지 않게 오른쪽→왼쪽→위→아래 중 빈 자리를 고르고, 자리가 없으면 눌렀을 때만 보이게
-const DIRS=[['right',[9,0]],['left',[-9,0]],['top',[0,-9]],['bottom',[0,9]]];
+const DIRS=[['right',[14,-22]],['left',[-14,-22]],['top',[0,-42]],['bottom',[0,4]]];
 function labelW(v){let w=0;for(const ch of (v.name||'새 장소'))w+=/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(ch)?14.5:8.2;return w+6*8.2+26}
 function layoutLabels(list){
   const out=new Map();if(!current)return out;
   const H=28,sz=map.getSize(),boxes=[],hit=(a)=>a[0]<2||a[1]<2||a[2]>sz.x-2||a[3]>sz.y-2||boxes.some(b=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]);
   const pts=new Map(list.map(([id,v])=>[id,map.latLngToContainerPoint([v.lat,v.lng])]));
-  list.forEach(([id])=>{const p=pts.get(id);boxes.push([p.x-9,p.y-9,p.x+9,p.y+9])});
+  list.forEach(([id])=>{const p=pts.get(id);boxes.push([p.x-14,p.y-40,p.x+14,p.y])});
   const open=list.filter(([,v])=>v.region===current)
     .sort((a,b)=>(b[0]===selected)-(a[0]===selected)||lastDate(b[1]).localeCompare(lastDate(a[1])));
   open.forEach(([id,v])=>{
     const p=pts.get(id),w=labelW(v);
-    const cand={right:[p.x+9,p.y-H/2,p.x+9+w,p.y+H/2],left:[p.x-9-w,p.y-H/2,p.x-9,p.y+H/2],top:[p.x-w/2,p.y-9-H,p.x+w/2,p.y-9],bottom:[p.x-w/2,p.y+9,p.x+w/2,p.y+9+H]};
+    const cy=p.y-22,cand={right:[p.x+14,cy-H/2,p.x+14+w,cy+H/2],left:[p.x-14-w,cy-H/2,p.x-14,cy+H/2],top:[p.x-w/2,p.y-42-H,p.x+w/2,p.y-42],bottom:[p.x-w/2,p.y+4,p.x+w/2,p.y+4+H]};
     const d=DIRS.find(([k])=>!hit(cand[k]))||(id===selected?DIRS[0]:null);
     if(d){boxes.push(cand[d[0]]);out.set(id,d)}
   });
@@ -375,12 +448,12 @@ function drawPins(){
   const lay=layoutLabels(list);
   list.forEach(([id,v])=>{
     const drag=!readOnly&&id===selected;
-    const m=L.marker([v.lat,v.lng],{icon:icon(id===selected),keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
+    const m=L.marker([v.lat,v.lng],{icon:icon(id===selected,v,id==='new'),riseOnHover:true,zIndexOffset:id===selected?1000:0,keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
     if(drag){m.on('dragstart',()=>{pinDrag=true});m.on('dragend',()=>{pinDrag=false;moveTo(id,m.getLatLng())})}
     const n=allDates(v).length;
     const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(lastDate(v))}</span>${n>1?`<span class="c">${n}번</span>`:''}`;
     const d=lay.get(id);
-    m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-9],className:'place'});
+    m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-42],className:'place'});
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
   });
 }
@@ -417,11 +490,11 @@ function render(){
   syncFilter();
   $('stats').innerHTML=current?`<span><b>${shown.length}</b>곳</span>`:`<span><b>${visits.size}</b>곳</span><span><b>${Object.keys(c).length}</b>/17 지역</span>`;
   renderDday();
-  document.body.classList.toggle('cpv',view==='couple');
-  $('tabMap').setAttribute('aria-selected',view!=='couple');$('tabCp').setAttribute('aria-selected',view==='couple');
+  document.body.classList.toggle('cpv',view!=='map');
+  $('tabMap').setAttribute('aria-selected',view==='map');$('tabCp').setAttribute('aria-selected',view==='couple');$('tabAl').setAttribute('aria-selected',view==='album');
   document.body.classList.toggle('edv',view!=='couple'&&!!selected);
-  const f=view==='couple'||!!selected;if(document.body.classList.contains('focus')!==f){document.body.classList.toggle('focus',f);setTimeout(()=>map.invalidateSize(),50)}
-  if(view==='couple')renderCouple();else if(selected)renderEditor();else renderList(shown);
+  const f=view!=='map'||!!selected;if(document.body.classList.contains('focus')!==f){document.body.classList.toggle('focus',f);setTimeout(()=>map.invalidateSize(),50)}
+  if(view==='couple')renderCouple();else if(view==='album')renderAlbum();else if(selected)renderEditor();else renderList(shown);
 }
 function renderList(shown){
   const body=$('body');
@@ -625,7 +698,7 @@ function drawPhotos(v,isNew){
   else if(assets&&!readOnly&&ids.length<20)h+=`<button class="up" id="phAdd">${upBusy?'올리는 중…':'+ 사진<br><small>여러 장 가능</small>'}</button>`;
   else if(!assets&&!ids.length)$('phMsg').textContent='· 편집 권한이 있는 사람만 붙일 수 있어요';
   box.innerHTML=h;
-  box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openLb(+b.dataset.i));
+  box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openLb(+b.dataset.i,false));
   if($('phAdd'))$('phAdd').onclick=()=>{if(!upBusy)$('photoIn').click()};
 }
 // 큰 사진은 줄여서 올림(긴 변 1600px, JPEG)
@@ -654,26 +727,46 @@ $('photoIn').onchange=async e=>{
   if(!selected)render();
 };
 // 크게 보기
-let lbI=0;
-function lbIds(){return (visits.get(selected)||{}).photos||[]}
-function openLb(i){lbI=i;$('lb').classList.add('show');showLb()}
+// 크게 보기: 장소 하나의 사진들 또는 앨범 전체
+let lbI=0,lbSrc=()=>[],lbAlbum=false;
+const placePhotos=id=>((visits.get(id)||{}).photos||[]).map(pid=>({vid:id,pid}));
+function albumItems(){
+  return [...visits.entries()].filter(([,v])=>v.photos&&v.photos.length)
+    .sort((a,b)=>lastDate(b[1]).localeCompare(lastDate(a[1])))
+    .flatMap(([id,v])=>v.photos.map(pid=>({vid:id,pid})));
+}
+function openLb(i,album){lbAlbum=!!album;lbSrc=album?albumItems:()=>placePhotos(selected);lbI=i;$('lb').classList.add('show');showLb()}
 function showLb(){
-  const ids=lbIds();if(!ids.length)return closeLb();
-  lbI=(lbI+ids.length)%ids.length;
-  $('lbImg').src='/_blob/'+ids[lbI];$('lbCnt').textContent=(lbI+1)+' / '+ids.length;
-  $('lbPrev').hidden=$('lbNext').hidden=ids.length<2;
+  const it=lbSrc();if(!it.length)return closeLb();
+  lbI=(lbI+it.length)%it.length;
+  const cur=it[lbI],v=visits.get(cur.vid)||{};
+  $('lbImg').src='/_blob/'+cur.pid;$('lbCnt').textContent=(lbI+1)+' / '+it.length;
+  $('lbCap').textContent=(v.name||'')+(lastDate(v)?' · '+kdate(lastDate(v)):'');
+  $('lbGo').hidden=!lbAlbum;
+  $('lbPrev').hidden=$('lbNext').hidden=it.length<2;
   const d=$('lbDel');d.hidden=!assets||readOnly;d.textContent='사진 지우기';d.dataset.sure='';
 }
+function renderAlbum(){
+  const it=albumItems(),body=$('body');
+  if(!it.length){body.innerHTML='<div class="empty"><b>아직 사진이 없어요</b><ol><li>다녀온 곳에서 장소를 열고</li><li><b>＋ 사진</b>을 누르면 여기에 모여요</li></ol></div>';return}
+  const groups=[];
+  it.forEach((x,i)=>{const v=visits.get(x.vid),m=lastDate(v).slice(0,7);let g=groups[groups.length-1];if(!g||g.m!==m)groups.push(g={m,items:[]});g.items.push([x,i,v])});
+  body.innerHTML=`<div class="al"><div class="where">사진 ${it.length}장 · ${new Set(it.map(x=>x.vid)).size}곳</div>`+groups.map(g=>`
+    <h3>${g.m?esc(g.m.slice(0,4))+'년 '+(+g.m.slice(5))+'월':'날짜 없음'}</h3>
+    <div class="ag">${g.items.map(([x,i,v])=>`<button data-i="${i}" aria-label="${esc(v.name)} 사진 크게 보기"><img src="/_blob/${esc(x.pid)}" alt="" loading="lazy"><span>${esc(v.name)}</span></button>`).join('')}</div>`).join('')+'</div>';
+  body.querySelectorAll('.ag button').forEach(b=>b.onclick=()=>openLb(+b.dataset.i,true));
+}
 function closeLb(){$('lb').classList.remove('show');$('lbImg').removeAttribute('src')}
+$('lbGo').onclick=()=>{const it=lbSrc()[lbI];closeLb();if(it)select(it.vid)};
 $('lbPrev').onclick=()=>{lbI--;showLb()};$('lbNext').onclick=()=>{lbI++;showLb()};$('lbClose').onclick=closeLb;
 $('lb').onclick=e=>{if(e.target.id==='lb'||e.target.classList.contains('img'))closeLb()};
 $('lbDel').onclick=async()=>{
   const d=$('lbDel');
   if(!d.dataset.sure){d.dataset.sure='1';d.textContent='정말 지울까요? 한 번 더 누르기';return}
-  const id=selected,cur=visits.get(id);if(!cur)return;
-  const pid=cur.photos[lbI];
+  const it=lbSrc()[lbI];if(!it)return;
+  const id=it.vid,pid=it.pid,cur=visits.get(id);if(!cur)return;
   const rec={...cur,photos:cur.photos.filter(x=>x!==pid),updated:Date.now()};
-  visits.set(id,rec);write(id,rec);drawPhotos(rec,false);showLb();
+  visits.set(id,rec);write(id,rec);if(selected===id)drawPhotos(rec,false);if(view==='album')renderAlbum();showLb();
   try{await writing;await assets.delete(pid)}catch(e){}
 };
 document.addEventListener('keydown',e=>{
@@ -758,7 +851,7 @@ document.addEventListener('keydown',e=>{
   if(adding)return setAdding(false);
   if(qCtl&&$('qStop')){qCtl.abort();$('res').innerHTML='';return}
   if($('res').children.length){$('res').innerHTML='';return}
-  if(view==='couple'){view='map';return render()}
+  if(view!=='map'){view='map';return render()}
   if(selected){flush();if(selected==='new')draft=null;selected=null;render()}
 });
 
@@ -790,8 +883,8 @@ function renderDday(){
   const nx=nextEvent();
   b.innerHTML=`<span class="who">${who}</span><span class="days">${n>0?n+'일째':'D'+(n-1)}</span>${nx?`<span class="nx">다음: ${esc(nx.t)} ${ddText(nx.left)}</span>`:''}`;
 }
-function setView(v){flush();if(v==='couple'&&selected==='new'){draft=null;selected=null}view=v;render()}
-$('tabMap').onclick=()=>setView('map');$('tabCp').onclick=()=>setView('couple');
+function setView(v){flush();if(v!=='map'&&selected==='new'){draft=null;selected=null}view=v;render()}
+$('tabMap').onclick=()=>setView('map');$('tabCp').onclick=()=>setView('couple');$('tabAl').onclick=()=>setView('album');
 $('mapSize').onclick=()=>{const on=document.body.classList.toggle('mapbig');$('mapSize').textContent=on?'목록 크게':'지도 크게';setTimeout(()=>map.invalidateSize(),60)};
 const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar home');d.innerHTML='<a href="#" role="button" title="전국 보기" aria-label="전국 보기">전국</a>';L.DomEvent.on(d,'click',e=>{L.DomEvent.stop(e);showAll()});return d}});
 map.addControl(new HomeCtl());
