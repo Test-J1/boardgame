@@ -777,12 +777,23 @@ function drawPhotos(v,isNew){
   const key=ids.join(',')+'|'+isNew+'|'+!!assets+'|'+upBusy;
   if(box.dataset.k===key)return;box.dataset.k=key;
   let h=ids.map((id,i)=>`<button data-i="${i}" aria-label="사진 ${i+1} 크게 보기"><img src="/_blob/${esc(id)}" alt="" loading="lazy"></button>`).join('');
-  if(isNew)$('phMsg').textContent='· 저장한 뒤에 붙일 수 있어요';
+  $('phMsg').textContent='';
+  // 새 장소: 사진을 누르면 장소를 먼저 저장하고 바로 사진 고르기
+  if(isNew&&assets&&!readOnly){h+=`<button class="up" id="phAdd">+ 사진<br><small>저장하고 붙여요</small></button>`}
+  else if(isNew)$('phMsg').textContent='· 저장한 뒤에 붙일 수 있어요';
   else if(assets&&!readOnly&&ids.length<20)h+=`<button class="up" id="phAdd">${upBusy?'올리는 중…':'+ 사진<br><small>여러 장 가능</small>'}</button>`;
   else if(!assets&&!ids.length)$('phMsg').textContent='· 편집 권한이 있는 사람만 붙일 수 있어요';
   box.innerHTML=h;
   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>openLb(+b.dataset.i,false));
-  if($('phAdd'))$('phAdd').onclick=()=>{if(!upBusy)$('photoIn').click()};
+  if($('phAdd'))$('phAdd').onclick=()=>{
+    if(upBusy)return;
+    if(selected==='new'){
+      const f=readForm();
+      if(!f.name||!f.date){$('phMsg').textContent='· 이름과 날짜를 먼저 적어 주세요';(f.name?$('fDate'):$('fName')).focus();return}
+      createNew();if(selected==='new')return;
+    }
+    $('photoIn').click();
+  };
 }
 // 큰 사진은 줄여서 올림(긴 변 1600px, JPEG)
 async function shrink(file){
@@ -805,7 +816,7 @@ $('photoIn').onchange=async e=>{
   }
   upBusy=false;
   const cur=visits.get(id);
-  if(cur&&added.length){const rec={...cur,photos:[...cur.photos,...added].slice(0,20),updated:Date.now()};visits.set(id,rec);write(id,rec)}
+  if(cur&&added.length){const rec={...cur,photos:[...(cur.photos||[]),...added].slice(0,20),updated:Date.now()};visits.set(id,rec);write(id,rec);drawPins()}
   if(selected===id&&visits.has(id)){drawPhotos(visits.get(id),false);$('phMsg').textContent=err?'· '+err:''}
   if(!selected)render();
 };
