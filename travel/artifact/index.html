@@ -584,8 +584,12 @@ function render(){
 function renderList(shown){
   const body=$('body');
   if(!shown.length&&(fq||fy)){
-    body.innerHTML=`<div class="empty">조건에 맞는 곳이 없어요.<br><button class="b" id="clrF">검색 지우기</button></div>`;
-    $('clrF').onclick=()=>{fq='';fy='';$('fq').value='';$('fy').value='';render()};return;
+    // 목록에 없는 이름이면 바로 새 장소로 찾아볼 수 있게
+    const canFind=fq&&sample&&!readOnly&&!$('srch').hidden;
+    body.innerHTML=`<div class="empty">조건에 맞는 곳이 없어요.<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${canFind?`<button class="b p" id="findF">‘${esc(fq.slice(0,20))}’ 새 장소로 찾기</button>`:''}<button class="b" id="clrF">검색 지우기</button></div></div>`;
+    $('clrF').onclick=()=>{fq='';fy='';$('fq').value='';$('fy').value='';render()};
+    if(canFind)$('findF').onclick=()=>{const q=fq.trim().slice(0,80);fq='';fy='';$('fq').value='';$('fy').value='';$('q').value=q;render();findPlace(q)};
+    return;
   }
   if(!shown.length){
     body.innerHTML=`<div class="empty"><b>${current?esc(curSub||current)+'에 남긴 곳이 아직 없어요':'아직 남긴 곳이 없어요'}</b>
