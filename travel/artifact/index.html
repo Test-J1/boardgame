@@ -112,7 +112,7 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.e
 #toast .b:hover{background:rgba(127,127,127,.15)}
 /* 여러 번 방문 */
 .more{display:flex;flex-direction:column;gap:6px}
-.dr{display:flex;gap:6px}.dr input{flex:1}
+.dr{display:flex;gap:6px}.dr input{flex:1;min-width:0}
 .dr .rm{flex:none;color:var(--sub)}
 .leaflet-tooltip.place .c{margin-left:5px;background:var(--acc);color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
 .item .mt .cnt{color:var(--acc);font-weight:700}
@@ -238,6 +238,8 @@ header{position:static}
 .leaflet-tooltip.mu{font-size:13px}
 .leaflet-tooltip.dg{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;font-weight:600;color:var(--sub);opacity:.95;text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
 .leaflet-tooltip.dg:before{display:none}
+/* 장소 이름표는 동 이름 위에 */
+.leaflet-tooltip.place{z-index:2}
 .leaflet-bar.home a{width:auto;padding:0 8px;font-size:13px;font-weight:700;line-height:30px;background:var(--bg);color:var(--ink)}
 @media (max-width:760px){
   #app{grid-template-rows:42% 58%}
