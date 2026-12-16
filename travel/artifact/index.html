@@ -95,6 +95,17 @@ body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
 #toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #toast .b{background:transparent;border-color:transparent;color:var(--acc);font-weight:800;flex:none}
 #toast .b:hover{background:rgba(127,127,127,.15)}
+/* 통계 */
+.st{margin:6px 0 4px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.st summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:15px;list-style:none}
+.st summary::-webkit-details-marker{display:none}
+.st summary small{color:var(--sub);font-weight:400;font-size:13px}
+.st h4{margin:8px 0 4px;font-size:13px;color:var(--sub);font-weight:700}
+.st .br{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:72px minmax(0,1fr) 40px;gap:8px;align-items:center;width:100%;padding:4px 0;font-size:14px}
+.st .br:focus-visible{outline:2px solid var(--acc);border-radius:4px}
+.st .br i{display:block;height:12px;border-radius:6px;background:var(--acc);min-width:4px}
+.st .br b{text-align:right;font-variant-numeric:tabular-nums}
+.st .pad{height:10px}
 /* 사진 */
 .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
 .ph button{all:unset;cursor:pointer;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px;border:1px dashed var(--line)}
@@ -194,6 +205,7 @@ let selected=null;         // 작성 중인 장소 id ('new'는 아직 저장 �
 let draft=null;            // 새 장소 임시값
 let adding=false;
 let db=null, readOnly=false, local=false;
+let statsOpen=false;
 let fq='',fy='';         // 목록 검색어 · 연도
 const match=v=>(!fy||String(v.date).startsWith(fy))&&(!fq||(v.name+' '+v.note+' '+v.sub).toLowerCase().includes(fq));
 let curSub=null;           // 열린 구·군
@@ -341,8 +353,9 @@ function renderList(shown){
     body.innerHTML=`<div class="empty">${current?esc(curSub||current)+'에 남긴 곳이 아직 없어요.':'아직 남긴 곳이 없어요.'}<br>위에서 장소 이름을 찾거나 지도에서 직접 찍어 보세요.</div>`;return;
   }
   const by={};
+  const stats=!current&&!fq&&!fy&&visits.size>=2?statsHtml():'';
   shown.sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date))).forEach(([id,v])=>{(by[v.region]=by[v.region]||[]).push([id,v])});
-  body.innerHTML=Object.keys(by).sort((a,b)=>by[b].length-by[a].length).map(r=>`
+  body.innerHTML=stats+Object.keys(by).sort((a,b)=>by[b].length-by[a].length).map(r=>`
     <div class="group">
       ${current?'':`<h3><span>${esc(r)}</span><button data-r="${esc(r)}">${by[r].length}곳 보기 ›</button></h3>`}
       ${by[r].map(([id,v])=>`<button class="item" data-id="${esc(id)}"><span class="dot"></span><span>
@@ -351,9 +364,28 @@ function renderList(shown){
         ${v.note?`<span class="pv">${esc(v.note)}</span>`:''}</span>${v.photos.length?`<img class="th" src="/_blob/${esc(v.photos[0])}" alt="" loading="lazy">`:''}</button>`).join('')}
     </div>`).join('');
   body.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRegion(b.dataset.r));
+  const st=body.querySelector('.st');
+  if(st){
+    st.addEventListener('toggle',()=>{statsOpen=st.open});
+    st.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{fy=b.dataset.y;$('fy').value=fy;render()});
+    st.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>openRegion(b.dataset.sr));
+  }
   body.querySelectorAll('.item').forEach(b=>b.onclick=()=>select(b.dataset.id));
 }
 
+// 우리 여행 통계: 연도별 · 지역별
+function statsHtml(){
+  const all=[...visits.values()],yc={},rc={};
+  all.forEach(v=>{const y=String(v.date).slice(0,4);if(/^\d{4}$/.test(y))yc[y]=(yc[y]||0)+1;rc[v.region]=(rc[v.region]||0)+1});
+  const ys=Object.keys(yc).sort().reverse(),rs=Object.keys(rc).sort((a,b)=>rc[b]-rc[a]).slice(0,6);
+  const my=Math.max(1,...Object.values(yc)),mr=Math.max(1,...Object.values(rc));
+  const photos=all.reduce((n,v)=>n+(v.photos||[]).length,0);
+  const bar=(lab,n,m,attr)=>`<button class="br" ${attr}><span>${esc(lab)}</span><i style="width:${Math.round(n/m*100)}%"></i><b>${n}곳</b></button>`;
+  return `<details class="st"${statsOpen?' open':''}><summary>우리 여행 통계<small>${all.length}곳 · ${Object.keys(rc).length}개 지역${photos?' · 사진 '+photos+'장':''} ▾</small></summary>
+    <h4>연도별</h4>${ys.map(y=>bar(y+'년',yc[y],my,`data-y="${y}"`)).join('')}
+    <h4>많이 간 지역</h4>${rs.map(r=>bar(SHORT[r]||r,rc[r],mr,`data-sr="${esc(r)}"`)).join('')}
+    <div class="pad"></div></details>`;
+}
 // 검색칸은 다시 그리지 않고, 연도 목록만 데이터에 맞춰 갱신
 function syncFilter(){
   const f=$('filt');f.hidden=visits.size<2&&!fq&&!fy;
