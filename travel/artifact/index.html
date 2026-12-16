@@ -49,7 +49,12 @@ button.p:hover{background:#cc4822}
 button.p.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 button.danger{color:#c0392b}
 #hint{padding:8px 18px 4px;font-size:13px;color:var(--sub)}
-body.cpv .bar,body.cpv #hint{display:none}
+body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
+#filt{display:flex;gap:8px;padding:6px 18px 2px}
+#filt input,#filt select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#filt input{flex:1}#filt select{flex:none;max-width:42%}
+#filt[hidden]{display:none}
+@media (max-width:760px){#filt{padding:6px 14px 2px}}
 #hint:empty{display:none}
 #body{flex:1;overflow:auto;padding:6px 10px 20px}
 .group h3{margin:14px 8px 4px;font-size:13px;color:var(--sub);font-weight:700;display:flex;justify-content:space-between}
@@ -150,6 +155,7 @@ body.cpv .bar,body.cpv #hint{display:none}
       <button class="b p" id="addBtn">+ 지도에서 직접 찍기</button>
     </div>
     <div id="hint">지역을 누르면 확대돼요.</div>
+    <div id="filt" hidden><input id="fq" type="search" placeholder="이름·기록 글 검색" aria-label="목록에서 검색" autocomplete="off"><select id="fy" aria-label="연도"><option value="">모든 연도</option></select></div>
     <div id="body"><div class="empty">불러오는 중…</div></div>
     <div class="note" id="note">지도 경계: 통계청 2013 (southkorea-maps)</div>
   </aside>
@@ -182,6 +188,8 @@ let selected=null;         // 작성 중인 장소 id ('new'는 아직 저장 �
 let draft=null;            // 새 장소 임시값
 let adding=false;
 let db=null, readOnly=false, local=false;
+let fq='',fy='';         // 목록 검색어 · 연도
+const match=v=>(!fy||String(v.date).startsWith(fy))&&(!fq||(v.name+' '+v.note+' '+v.sub).toLowerCase().includes(fq));
 let curSub=null;           // 열린 구·군
 let view='map';            // 'map' | 'couple'
 let assets=null;           // 사진 올리기 (편집 권한 있을 때만)
@@ -267,6 +275,7 @@ function drawPins(){
   pins.clearLayers();
   const list=[...visits.entries()];
   if(selected==='new'&&draft)list.push(['new',draft]);
+  for(let i=list.length-1;i>=0;i--)if(list[i][0]!==selected&&list[i][0]!=='new'&&!match(list[i][1]))list.splice(i,1);
   const lay=layoutLabels(list);
   list.forEach(([id,v])=>{
     const drag=!readOnly&&id===selected;
@@ -306,15 +315,22 @@ function render(){
     :`<button id="back">대한민국</button><span>›</span><span>${esc(current)}</span>`;
   if(current)$('back').onclick=showAll;
   if(curSub)$('backR').onclick=()=>{curSub=null;openRegion(current)};
-  const shown=[...visits.entries()].filter(([,v])=>(!current||v.region===current)&&(!curSub||v.sub===curSub));
+  const inArea=[...visits.entries()].filter(([,v])=>(!current||v.region===current)&&(!curSub||v.sub===curSub));
+  const shown=inArea.filter(([,v])=>match(v));
+  syncFilter();
   $('stats').innerHTML=current?`<span><b>${shown.length}</b>곳</span>`:`<span><b>${visits.size}</b>곳</span><span><b>${Object.keys(c).length}</b>/17 지역</span>`;
   renderDday();
   document.body.classList.toggle('cpv',view==='couple');
+  document.body.classList.toggle('edv',view!=='couple'&&!!selected);
   const f=view==='couple'||!!selected;if(document.body.classList.contains('focus')!==f){document.body.classList.toggle('focus',f);setTimeout(()=>map.invalidateSize(),50)}
   if(view==='couple')renderCouple();else if(selected)renderEditor();else renderList(shown);
 }
 function renderList(shown){
   const body=$('body');
+  if(!shown.length&&(fq||fy)){
+    body.innerHTML=`<div class="empty">조건에 맞는 곳이 없어요.<br><button class="b" id="clrF">검색 지우기</button></div>`;
+    $('clrF').onclick=()=>{fq='';fy='';$('fq').value='';$('fy').value='';render()};return;
+  }
   if(!shown.length){
     body.innerHTML=`<div class="empty">${current?esc(curSub||current)+'에 남긴 곳이 아직 없어요.':'아직 남긴 곳이 없어요.'}<br>위에서 장소 이름을 찾거나 지도에서 직접 찍어 보세요.</div>`;return;
   }
@@ -332,6 +348,20 @@ function renderList(shown){
   body.querySelectorAll('.item').forEach(b=>b.onclick=()=>select(b.dataset.id));
 }
 
+// 검색칸은 다시 그리지 않고, 연도 목록만 데이터에 맞춰 갱신
+function syncFilter(){
+  const f=$('filt');f.hidden=visits.size<2&&!fq&&!fy;
+  const ys=[...new Set([...visits.values()].map(v=>String(v.date).slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+  const sel=$('fy'),key=ys.join(',');
+  if(sel.dataset.k!==key){
+    sel.dataset.k=key;
+    sel.innerHTML='<option value="">모든 연도</option>'+ys.map(y=>`<option value="${y}">${y}년 (${[...visits.values()].filter(v=>String(v.date).startsWith(y)).length})</option>`).join('');
+    if(fy&&!ys.includes(fy))fy='';sel.value=fy;
+  }
+}
+let fqT=null;
+$('fq').addEventListener('input',()=>{clearTimeout(fqT);fqT=setTimeout(()=>{fq=$('fq').value.trim().toLowerCase();render()},150)});
+$('fy').addEventListener('change',()=>{fy=$('fy').value;render()});
 function select(id){
   const v=visits.get(id);if(!v)return;
   selected=id;draft=null;view='map';
