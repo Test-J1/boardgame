@@ -402,7 +402,8 @@ function renderEditor(){
   drawPhotos(v,isNew);
   $('edBack').onclick=()=>{flush();if(selected==='new'){draft=null}selected=null;render()};
   if(isNew){
-    $('fSave').onclick=createNew;$('fCancel').onclick=()=>{draft=null;selected=null;render()};
+    $('fSave').onclick=createNew;
+    $('fName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();createNew()}});$('fCancel').onclick=()=>{draft=null;selected=null;render()};
     $('fName').addEventListener('input',()=>{draft.name=$('fName').value;drawPins()});
     if(v.name)$('fName').value=v.name;
     $('fDate').addEventListener('input',()=>{draft.date=$('fDate').value;drawPins()});
@@ -571,7 +572,8 @@ const inKorea=(a,b)=>a>32.8&&a<38.9&&b>124.3&&b<131.95;
 async function findPlace(q){
   const res=$('res');
   if(qCtl)qCtl.abort();qCtl=new AbortController();
-  res.innerHTML='<div class="msg">위치를 찾는 중… (처음엔 사용 허락 창이 떠요)</div>';
+  res.innerHTML='<div class="msg">위치를 찾는 중… (처음엔 사용 허락 창이 떠요) <button class="b" id="qStop" type="button">취소</button></div>';
+  $('qStop').onclick=()=>{if(qCtl)qCtl.abort();res.innerHTML=''};
   const prompt=`대한민국 안의 장소 "${q}"의 정확한 위치를 찾아 주세요.
 ${canWeb?'웹 검색으로 공식 주소와 좌표를 확인하세요.':''}
 같은 이름이 여러 곳이면 가능성 높은 순서로 최대 4곳까지.
@@ -590,7 +592,7 @@ JSON 배열만 답하세요. 각 항목: {"name":"정식 장소 이름","address
       place(L.latLng(o.lat,o.lng),o.name);
     });
   }catch(e){
-    if(e&&e.code==='cancelled')return;
+    if(e&&e.code==='cancelled'){if(res.querySelector('#qStop'))res.innerHTML='';return}
     if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){
       $('srch').hidden=true;res.innerHTML='<div class="msg">이 화면에서는 이름으로 찾기를 쓸 수 없어요. 지도에서 직접 찍어 주세요.</div>';return}
     res.innerHTML=`<div class="msg">${e&&e.code==='rate_limited'?'잠시 뒤에 다시 찾아 주세요.':'찾는 중 문제가 생겼어요. 다시 눌러 주세요.'}</div>`;
@@ -620,7 +622,15 @@ function place(ll,name){
   const go=name?()=>map.flyTo(ll,12,{duration:.6}):null;
   if(current!==loc.region)openRegion(loc.region,go);else{render();if(go)go()}
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&adding)setAdding(false)});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.isComposing)return;
+  if($('lb').classList.contains('show'))return; // 사진 크게 보기는 따로 닫힘
+  if(adding)return setAdding(false);
+  if(qCtl&&$('qStop')){qCtl.abort();$('res').innerHTML='';return}
+  if($('res').children.length){$('res').innerHTML='';return}
+  if(view==='couple'){view='map';return render()}
+  if(selected){flush();if(selected==='new')draft=null;selected=null;render()}
+});
 
 /* ---------- 우리 기념일 · 디데이 ---------- */
 const dnum=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?Date.UTC(+m[1],m[2]-1,+m[3])/864e5:null};
