@@ -376,6 +376,7 @@ function drawDong(){
   if(map.getZoom()>=13){
     // 이름표 자리: 동 중심이 화면 밖이면(많이 확대했을 때) 화면에 보이는 부분의 가운데로
     const vb=map.getBounds();let n=0;
+    const taken=[];visits.forEach(v=>{if(vb.contains([v.lat,v.lng])){const q=map.latLngToContainerPoint([v.lat,v.lng]);taken.push([q.x-16,q.y-44,q.x+16,q.y+2])}});
     dong.eachLayer(l=>{
       if(n>=160)return;const lb=l.getBounds();if(!vb.intersects(lb))return;
       let c=lb.getCenter();
@@ -386,6 +387,10 @@ function drawDong(){
         for(let i=1;i<8;i++)for(let j=1;j<8;j++){const q=L.latLng(s+(nn-s)*i/8,w+(e-w)*j/8),d=(i-4)**2+(j-4)**2;if(d<bd2&&inPoly(q,l)){best=q;bd2=d}}
         if(!best)return;c=best;
       }
+      // 동 이름끼리, 또 장소 핀과 겹치면 건너뛰어 빽빽하지 않게
+      const nm=l.feature.properties.n,q=map.latLngToContainerPoint(c),hw=nm.length*6.5+6,box=[q.x-hw,q.y-11,q.x+hw,q.y+11];
+      if(taken.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1]))return;
+      taken.push(box);
       n++;L.tooltip({permanent:true,direction:'center',className:'dg',interactive:false}).setLatLng(c).setContent(esc(l.feature.properties.n)).addTo(dongTips);
     });
   }
