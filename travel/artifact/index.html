@@ -739,12 +739,18 @@ function setAdding(on){
 }
 $('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
 function place(ll,name){
-  setAdding(false);flush();
   const loc=locate(ll.lat,ll.lng);
+  // 전국 지도에서 찍으면 먼저 그 지역으로 확대하고, 한 번 더 정확한 자리를 찍게 함
+  if(!name&&!current){
+    openRegion(loc.region);setAdding(true);
+    $('hint').textContent=`${SHORT[loc.region]||loc.region}(으)로 확대했어요. 이제 다녀온 정확한 자리를 눌러 주세요.`;
+    return;
+  }
+  setAdding(false);flush();
   draft={name:name||'',date:today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc};
   selected='new';edId=null;
-  const go=name?()=>map.flyTo(ll,12,{duration:.6}):null;
-  if(current!==loc.region)openRegion(loc.region,go);else{render();if(go)go()}
+  const go=name?()=>map.flyTo(ll,12,{duration:.6}):()=>{if(!map.getBounds().pad(-.1).contains(ll))map.panTo(ll)};
+  if(current!==loc.region)openRegion(loc.region,go);else{render();setTimeout(go,80)}
 }
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||e.isComposing)return;
