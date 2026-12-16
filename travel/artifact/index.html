@@ -49,7 +49,8 @@ button.p:hover{background:#cc4822}
 button.p.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 button.danger{color:#c0392b}
 #hint{padding:8px 18px 4px;font-size:13px;color:var(--sub)}
-body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt{display:none}
+body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.edv #res,body.edv #addBtn{display:none}
+#body{scroll-margin-top:50px}
 #filt{display:flex;gap:8px;padding:6px 18px 2px}
 #filt input,#filt select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #filt input{flex:1}#filt select{flex:none;max-width:42%}
@@ -169,7 +170,7 @@ button.b.sm{min-height:36px;padding:0 10px;font-size:13px}
 #dday{margin-top:10px;padding:12px 14px}
 #dday .who,#dday .days{font-size:16px}
 #dday .nx{font-size:14px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;margin:12px -16px 0;border-bottom:1px solid var(--line)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;margin:12px 0 0;border-bottom:1px solid var(--line)}
 .tabs button{all:unset;cursor:pointer;text-align:center;min-height:46px;font-size:15px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -216,7 +217,7 @@ header{position:static}
   body.mapbig #app{grid-template-rows:72% 28%}
   body.focus:not(.mapbig) #app{grid-template-rows:30% 70%}
   header{padding:10px 14px 0}
-  .tabs{margin:10px -14px 0}
+  .tabs{margin:8px 0 0}
   #dday{padding:10px 12px;margin-top:8px}
   .bar{padding:10px 14px}
   #hint,#filt{padding-left:14px;padding-right:14px}
@@ -231,8 +232,8 @@ header{position:static}
     <header>
       <div class="top"><h1>여행 지도</h1><span id="live"><i></i><span id="liveT">연결 중…</span></span><button class="b sm" id="mapSize" type="button">지도 크게</button></div>
       <button id="dday" type="button"><span class="who">우리 기념일</span><span class="days">사귄 날 설정하기 ›</span></button>
-      <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabCp" aria-selected="false">기념일 · 디데이</button></div>
     </header>
+    <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabCp" aria-selected="false">기념일 · 디데이</button></div>
     <div class="bar">
       <div class="where2"><div class="crumb" id="crumb"><span>대한민국 전체</span></div><div class="stats" id="stats"></div></div>
       <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름으로 추가 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search" aria-label="장소 이름으로 찾아서 추가"><button class="b p" id="qBtn">찾기</button></form>
@@ -492,6 +493,7 @@ function renderEditor(){
   const body=$('body');
   if(edId===selected&&body.querySelector('.ed')){patchEditor(v);return}
   edId=selected;
+  requestAnimationFrame(()=>{const a=document.querySelector('aside'),y=body.getBoundingClientRect().top-a.getBoundingClientRect().top+a.scrollTop-48;if(a.scrollTop>y)a.scrollTop=Math.max(0,y)});
   body.innerHTML=`<div class="ed">
     <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
