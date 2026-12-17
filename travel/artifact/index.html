@@ -137,6 +137,8 @@ body.bigtxt .empty,body.bigtxt .note{font-size:16px}
 .leaflet-tooltip.place:before,.leaflet-tooltip.rg:before,.leaflet-tooltip.mu:before{display:none}
 .leaflet-tooltip.rg{background:transparent;border:0;box-shadow:none;padding:0;font-size:13px;font-weight:800;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 4px var(--land)}
 .leaflet-tooltip.rg .n{display:inline-block;margin-left:4px;background:var(--acc);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;text-shadow:none}
+.leaflet-tooltip.mu.on{color:var(--ink);font-weight:700}
+.leaflet-tooltip.mu .n{display:inline-block;margin-left:3px;min-width:15px;padding:0 4px;border-radius:8px;background:var(--acc);color:#fff;font-size:10px;font-weight:800;text-shadow:none;text-align:center}
 .leaflet-tooltip.mu{background:transparent;border:0;box-shadow:none;padding:0;font-size:12px;color:var(--sub);text-shadow:0 0 3px var(--land),0 0 3px var(--land)}
 .mk{--pk:1;position:relative;width:30px;height:40px;transform:scale(var(--pk));filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));transform-origin:50% 100%;transition:transform .15s}
 .mk svg{display:block;width:30px;height:40px}
@@ -158,6 +160,21 @@ body.bigtxt .empty,body.bigtxt .note{font-size:16px}
 .lmpop .ok{font-size:13px;color:var(--acc);font-weight:700}
 .leaflet-bar.lmt a{width:auto!important;padding:0 8px;font-size:12px;font-weight:700;color:var(--ink)}
 .leaflet-bar.lmt a[aria-pressed=false]{color:var(--sub);text-decoration:line-through}
+.prog{margin:8px 8px 4px;padding:12px 14px;border-radius:12px;background:var(--acc-soft)}
+.prog .pt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:15px}
+.prog .pt span{font-size:14px;color:var(--sub)}.prog .pt span b{color:var(--acc);font-size:17px}
+.pbar{height:10px;border-radius:5px;background:light-dark(#fff,#2a1a14);margin:8px 0 6px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--acc);border-radius:5px;min-width:4px}
+.prs{display:flex;flex-direction:column}
+.pr{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:3.2em 1fr 3.4em;gap:8px;align-items:center;min-height:36px;font-size:14px;border-radius:8px;padding:0 4px}
+.pr:hover{background:rgba(127,127,127,.1)}
+.pr i{height:7px;border-radius:4px;background:light-dark(#fff,#2a1a14);overflow:hidden}.pr u{display:block;height:100%;background:var(--acc)}
+.pr b{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.prog .pe{font-size:13px;color:var(--sub)}
+.prog .hs{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--sub)}
+.prog .hs select{font:inherit;font-size:15px;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.crumb .hb{all:unset;cursor:pointer;color:var(--acc);font-weight:700;font-size:14px;margin-left:6px}
+body.bigtxt .pr,body.bigtxt .prog .pt{font-size:16px}
 .gpop{display:flex;flex-direction:column;gap:2px;min-width:160px}
 .gpop b{font-size:13px;color:var(--sub);padding:2px 10px 4px}
 .gpop button{all:unset;box-sizing:border-box;display:flex;align-items:center;cursor:pointer;padding:0 10px;border-radius:8px;font-size:15px;font-weight:600;color:var(--ink);min-height:44px}
@@ -428,6 +445,18 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SHORT={'서울특별시':'서울','부산광역시':'부산','대구광역시':'대구','인천광역시':'인천','광주광역시':'광주','대전광역시':'대전','울산광역시':'울산','세종특별자치시':'세종','경기도':'경기','강원특별자치도':'강원','충청북도':'충북','충청남도':'충남','전북특별자치도':'전북','전라남도':'전남','경상북도':'경북','경상남도':'경남','제주특별자치도':'제주'};
 const KOREA=[[33.0,124.6],[38.65,130.95]];
+// 기본 지도: 전국 대신 권역·도 하나를 집처럼 크게 보기
+const HOMES={'경상도':['부산광역시','대구광역시','울산광역시','경상북도','경상남도'],'전라도':['광주광역시','전북특별자치도','전라남도'],'충청도':['대전광역시','세종특별자치시','충청북도','충청남도'],'수도권':['서울특별시','인천광역시','경기도'],'강원도':['강원특별자치도'],'제주도':['제주특별자치도']};
+let homeAll=false; // 기본 지도가 있어도 '전국 보기'를 누르면 잠깐 전국으로
+const homeList=()=>!homeAll&&couple&&HOMES[couple.home]||null;
+function homeBounds(){const h=homeList();if(!h||!provLayers.size)return KOREA;let b=null;h.forEach(n=>{const l=provLayers.get(n);if(l)b=b?b.extend(l.getBounds()):L.latLngBounds(l.getBounds().getSouthWest(),l.getBounds().getNorthEast())});return b||KOREA}
+const muniKey=(rg,sub)=>rg+'|'+sub;
+function muniCounts(){const c={};visits.forEach(v=>{if(v.sub){const k=muniKey(v.region,v.sub);c[k]=(c[k]||0)+1}});return c}
+function muniProgress(regions){
+  const mc=muniCounts(),rows=regions.map(rg=>{const code=provLayers.get(rg)?.feature.properties.c;const fs=GEO.M.features.filter(f=>f.properties.c===code);return{rg,total:fs.length,done:fs.filter(f=>mc[muniKey(rg,f.properties.n)]).length}});
+  return{rows,total:rows.reduce((a,r)=>a+r.total,0),done:rows.reduce((a,r)=>a+r.done,0)};
+}
+const heat=k=>k>=4?.7:k>=2?.5:k?.32:0;
 const yymmdd=d=>d?String(d).slice(2,10).replace(/-/g,''):'';
 const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -460,6 +489,8 @@ let couple={a:'',b:'',since:'',events:[]};
 /* ---------- 지도 ---------- */
 const map=L.map('map',{zoomControl:true,minZoom:6,maxZoom:18,zoomSnap:0.25,maxBounds:[[31,121.5],[40.5,133]],attributionControl:false});
 map.fitBounds(KOREA);
+let homeDone=false;
+function applyHome(){if(homeDone||current||selected||!provLayers.size)return;if(couple&&HOMES[couple.home]){homeDone=true;map.fitBounds(homeBounds(),{padding:[10,10]});render()}}
 function inRing(x,y,r){let ins=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}return ins}
 function inGeom(g,x,y){const ps=g.type==='Polygon'?[g.coordinates]:g.coordinates;return ps.some(p=>inRing(x,y,p[0])&&!p.slice(1).some(h=>inRing(x,y,h)))}
 function locate(lat,lng){
@@ -478,14 +509,16 @@ const prov=L.geoJSON(GEO.P,{
   onEachFeature:(f,l)=>{
     provLayers.set(f.properties.n,l);
     l.on('click',e=>{L.DomEvent.stop(e);if(adding)return place(e.latlng);if(current!==f.properties.n)openRegion(f.properties.n)});
-    l.on('mouseover',()=>{if(!current&&!adding)l.setStyle({weight:2.5,color:css('--acc')})});
+    l.on('mouseover',()=>{if(!current&&!adding&&!homeList())l.setStyle({weight:2.5,color:css('--acc')})});
     l.on('mouseout',restyle);
   }
 }).addTo(map);
 const muni=L.geoJSON(null,{
-  style:f=>{const on=curSub===f.properties.n;return{color:on?css('--acc'):css('--edge'),weight:on?2.2:.8,dashArray:on?null:'3 3',fill:true,fillColor:css('--acc'),fillOpacity:on?.06:0}},
+  style:f=>{const on=curSub===f.properties.n,k=f.properties.k||0;return{color:on?css('--acc'):css('--edge'),weight:on?2.2:.8,dashArray:on?null:'3 3',fill:true,fillColor:css('--acc'),fillOpacity:on?Math.max(.06,heat(k)*.5):heat(k)}},
   onEachFeature:(f,l)=>{
-    l.on('click',e=>{L.DomEvent.stop(e);if(adding)return place(e.latlng);if(curSub!==f.properties.n)openSub(f.properties.n)});
+    l.on('click',e=>{L.DomEvent.stop(e);if(adding)return place(e.latlng);
+      if(!current){const rg=f.properties.rg||codeName(f.properties.c),n=f.properties.n;if(rg)openRegion(rg,()=>openSub(n));return}
+      if(curSub!==f.properties.n)openSub(f.properties.n)});
     l.on('mouseover',()=>{if(curSub!==f.properties.n&&!adding)l.setStyle({weight:1.8,color:css('--acc')})});
     l.on('mouseout',()=>muni.resetStyle(l));
   }
@@ -513,6 +546,9 @@ function drawDong(){
   const fs=DONG.features.filter(f=>f.properties.c===code);
   dong.addData({type:'FeatureCollection',features:fs});
   if(!map.hasLayer(dong))dong.addTo(map);
+  // 다녀온 동네(읍·면·동)는 옅게 칠하기
+  const vs=[...visits.values()].filter(v=>v.region===current);
+  if(vs.length)dong.eachLayer(l=>{const b=l.getBounds();const k=vs.filter(v=>b.contains([v.lat,v.lng])&&inPoly(L.latLng(v.lat,v.lng),l)).length;if(k)l.setStyle({fill:true,fillColor:css('--acc'),fillOpacity:heat(k)*.6})});
   if(map.getZoom()>=13){
     // 이름표 자리: 동 중심이 화면 밖이면(많이 확대했을 때) 화면에 보이는 부분의 가운데로
     const vb=map.getBounds();let n=0;
@@ -553,8 +589,9 @@ function counts(){const c={};visits.forEach(v=>{c[v.region]=(c[v.region]||0)+1})
 function restyle(){
   const c=counts(),land=css('--land'),vis=css('--visited'),edge=css('--edge'),acc=css('--acc');
   provLayers.forEach((l,n)=>{
-    const k=c[n]||0,f=current===n;
-    l.setStyle({color:f?acc:edge,weight:f?2.5:1,fillColor:k?vis:land,fillOpacity:current&&!f?0.45:(k?Math.min(.45+k*.08,.95):1)});
+    const k=c[n]||0,f=current===n,h=homeList(),inH=!h||h.includes(n);
+    if(!current&&h){l.setStyle({color:edge,weight:inH?1.6:.8,fillColor:land,fillOpacity:inH?1:.35});l.unbindTooltip();if(inH)l.bindTooltip(esc(SHORT[n]||n)+(k?`<span class="n">${k}</span>`:''),{permanent:true,direction:'center',className:'rg',interactive:false});return}
+    l.setStyle({color:f?acc:edge,weight:f?2.5:1,fillColor:k&&!f?vis:land,fillOpacity:f?1:current?0.45:(k?Math.min(.45+k*.08,.95):1)});
     l.unbindTooltip();
     if(!current)l.bindTooltip(esc(SHORT[n]||n)+(k?`<span class="n">${k}</span>`:''),{permanent:true,direction:'center',className:'rg',interactive:false});
   });
@@ -579,14 +616,32 @@ function spreadRg(){
     placed.push([r.left+d[0],r.top+d[1],r.right+d[0],r.bottom+d[1]]);
   });
 }
-map.on('zoomend',()=>{if(!current)spreadRg()});
+map.on('zoomend',()=>{if(!current){spreadRg();thinMu()}});
+// 권역 지도: 시·군·구 이름이 시·도 이름이나 핀과 겹치면 숨김
+function thinMu(){
+  if(current)return;
+  const box=el=>{const r=el.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]};
+  const taken=[];
+  provLayers.forEach(l=>{const t=l.getTooltip();const el=t&&t.getElement();if(el)taken.push(box(el))});
+  pins.eachLayer(m=>{const el=m.getElement&&m.getElement();if(el)taken.push(box(el));const t=m.getTooltip&&m.getTooltip();const te=t&&t.getElement&&t.getElement();if(te&&te.offsetWidth)taken.push(box(te))});
+  muni.eachLayer(l=>{const t=l.getTooltip();const el=t&&t.getElement();if(!el)return;el.style.visibility='';const b=box(el);
+    if(taken.some(o=>b[0]<o[2]-1&&b[2]>o[0]+1&&b[1]<o[3]-1&&b[3]>o[1]+1))el.style.visibility='hidden';else taken.push(b)});
+}
+const codeName=c=>{let n='';provLayers.forEach((l,k)=>{if(l.feature.properties.c===c)n=k});return n};
 function drawMuni(){
   muni.clearLayers();
-  if(!current)return;
-  const code=provLayers.get(current).feature.properties.c;
-  const feats=GEO.M.features.filter(f=>f.properties.c===code);
+  const h=homeList();
+  if(!current&&!h)return;
+  const codes=current?[provLayers.get(current).feature.properties.c]:h.map(n=>provLayers.get(n)?.feature.properties.c).filter(Boolean);
+  const feats=GEO.M.features.filter(f=>codes.includes(f.properties.c));
   muni.addData({type:'FeatureCollection',features:feats});
-  muni.eachLayer(l=>{if(l.feature.properties.n!==curSub)l.bindTooltip(esc(l.feature.properties.n),{permanent:true,direction:'center',className:'mu',interactive:false})});
+  const mc=muniCounts();
+  muni.eachLayer(l=>{
+    const n=l.feature.properties.n,rg=codeName(l.feature.properties.c),k=mc[muniKey(rg,n)]||0;
+    l.feature.properties.k=k;l.feature.properties.rg=rg;muni.resetStyle(l);
+    // 권역 지도에서는 다녀온 시·군·구 이름만, 도 지도에서는 모두
+    if(n!==curSub&&(current||k))l.bindTooltip(esc(n)+(k&&!current?`<span class="n">${k}</span>`:''),{permanent:true,direction:'center',className:'mu'+(k?' on':''),interactive:false});
+  });
 }
 
 /* ---------- 장소 핀 ---------- */
@@ -660,6 +715,7 @@ function drawPins(){
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
   });
   if(!current)spreadRg();
+  thinMu();
   drawLm();
 }
 
@@ -744,7 +800,7 @@ function openRegion(name,then){
   if(selected&&selected!=='new'&&visits.get(selected)?.region!==name)selected=null;
   render();
 }
-function showAll(){current=null;curSub=null;selected=null;draft=null;view='map';map.flyToBounds(KOREA,{duration:.8});render()}
+function showAll(all){homeAll=!!all&&!!(couple&&HOMES[couple.home]);current=null;curSub=null;selected=null;draft=null;view='map';map.flyToBounds(homeBounds(),{duration:.8,padding:[10,10]});render()}
 
 /* ---------- 오른쪽 패널 ---------- */
 function render(){
@@ -753,15 +809,20 @@ function render(){
   restyle();drawMuni();drawPins();
   const c=counts();
   const crumb=$('crumb');
-  crumb.innerHTML=!current?'<span>대한민국 전체</span>'
-    :curSub?`<button id="back">대한민국</button><span>›</span><button id="backR">${esc(current)}</button><span>›</span><span>${esc(curSub)}</span>`
-    :`<button id="back">대한민국</button><span>›</span><span>${esc(current)}</span>`;
-  if(current)$('back').onclick=showAll;
+  const hn=couple&&HOMES[couple.home]?couple.home:'',top=hn&&!homeAll?hn:'대한민국';
+  crumb.innerHTML=!current?(hn?(homeAll?`<span>대한민국 전체</span><button id="toHome" class="hb">${esc(hn)}로 ›</button>`:`<span>${esc(hn)} 전체</span><button id="allKr" class="hb">전국 보기 ›</button>`):'<span>대한민국 전체</span>')
+    :curSub?`<button id="back">${esc(top)}</button><span>›</span><button id="backR">${esc(current)}</button><span>›</span><span>${esc(curSub)}</span>`
+    :`<button id="back">${esc(top)}</button><span>›</span><span>${esc(current)}</span>`;
+  if(current)$('back').onclick=()=>showAll(homeAll);
+  if($('allKr'))$('allKr').onclick=()=>showAll(true);
+  if($('toHome'))$('toHome').onclick=()=>showAll(false);
+  const hc=document.querySelector('.leaflet-bar.home a');if(hc){hc.textContent=hn||'전국';hc.title=hc.ariaLabel=(hn||'전국')+' 보기'}
   if(curSub)$('backR').onclick=()=>{curSub=null;openRegion(current)};
   const inArea=[...visits.entries()].filter(([,v])=>(!current||v.region===current)&&(!curSub||v.sub===curSub));
   const shown=inArea.filter(([,v])=>match(v));
   syncFilter();
-  $('stats').innerHTML=current?`<span><b>${shown.length}</b>곳</span>`:`<span><b>${visits.size}</b>곳</span><span><b>${Object.keys(c).length}</b>/17 지역</span>`;
+  const mp=muniProgress(current?[current]:homeList()||Object.keys(SHORT));
+  $('stats').innerHTML=current?`<span><b>${shown.length}</b>곳</span><span><b>${mp.done}</b>/${mp.total} 시·군·구</span>`:homeList()?`<span><b>${inArea.filter(([,v])=>homeList().includes(v.region)).length}</b>곳</span><span><b>${mp.done}</b>/${mp.total} 시·군·구</span>`:`<span><b>${visits.size}</b>곳</span><span><b>${Object.keys(c).length}</b>/17 지역</span>`;
   renderDday();
   document.body.classList.toggle('cpv',view!=='map');
   $('tabMap').setAttribute('aria-selected',view==='map');$('tabWi').setAttribute('aria-selected',view==='wish');$('tabCp').setAttribute('aria-selected',view==='couple');$('tabAl').setAttribute('aria-selected',view==='album');
@@ -813,7 +874,7 @@ function renderList(shown){
       <ol><li>위 칸에 장소 이름을 쓰고 <b>찾기</b></li><li>또는 <b>지도에서 직접 찍어 추가</b></li><li>지도에서 지역을 누르면 확대돼요</li></ol></div>`;return;
   }
   const by={};
-  const stats=!current&&!fq&&!fy&&visits.size>=2?statsHtml():'';
+  const stats=(!current&&!fq&&!fy?progressHtml():'')+(!current&&!fq&&!fy&&visits.size>=2?statsHtml():'');
   const firstD=v=>isDA(v.date)?v.date:(allDates(v)[0]||'');
   const cmp=sortBy==='name'?(a,b)=>a[1].name.localeCompare(b[1].name,'ko')
     :sortBy==='old'?(a,b)=>(!firstD(a[1])-!firstD(b[1]))||firstD(a[1]).localeCompare(firstD(b[1]))
@@ -832,6 +893,8 @@ function renderList(shown){
     </div>`).join('');
   body.querySelectorAll('.item').forEach(b=>{b.onmouseenter=()=>hotPin(b.dataset.id,true);b.onmouseleave=()=>hotPin(b.dataset.id,false)});
   body.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRegion(b.dataset.r));
+  body.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>openRegion(b.dataset.pr));
+  const hs=$('homeSel');if(hs)hs.onchange=()=>{if(readOnly)return;couple={...couple,home:HOMES[hs.value]?hs.value:''};homeDone=true;saveCouple(true);showAll(false)};
   const st=body.querySelector('.st');
   if(st){
     st.addEventListener('toggle',()=>{statsOpen=st.open});
@@ -841,6 +904,16 @@ function renderList(shown){
   body.querySelectorAll('.item').forEach(b=>b.onclick=()=>select(b.dataset.id));
 }
 
+// 색칠 지도 진행률 + 기본 지도 고르기
+function progressHtml(){
+  const h=homeList(),mp=muniProgress(h||Object.keys(SHORT)),pc=mp.total?Math.round(mp.done/mp.total*100):0;
+  const rows=(h?mp.rows:mp.rows.filter(r=>r.done).sort((a,b)=>b.done/b.total-a.done/a.total));
+  const opt=['',...Object.keys(HOMES)].map(k=>`<option value="${k}"${(couple.home||'')===k?' selected':''}>${k||'전국'}</option>`).join('');
+  return `<div class="prog"><div class="pt"><b>${h?esc(couple.home):'전국'} 색칠하기</b><span><b>${mp.done}</b> / ${mp.total} 시·군·구 · ${pc}%</span></div>
+    <div class="pbar"><i style="width:${pc}%"></i></div>
+    ${rows.length?`<div class="prs">${rows.map(r=>`<button class="pr" data-pr="${esc(r.rg)}"><span>${esc(SHORT[r.rg]||r.rg)}</span><i><u style="width:${r.total?Math.round(r.done/r.total*100):0}%"></u></i><b>${r.done}/${r.total}</b></button>`).join('')}</div>`:'<div class="pe">다녀온 곳을 남기면 시·군·구가 하나씩 칠해져요</div>'}
+    <label class="hs">기본 지도<select id="homeSel"${readOnly?' disabled':''}>${opt}</select></label></div>`;
+}
 // 우리 여행 통계: 연도별 · 지역별
 function statsHtml(){
   const all=[...visits.values()],yc={},rc={};
@@ -1427,7 +1500,7 @@ function saveCouple(now){
 }
 function cleanCouple(v){
   v=v||{};
-  return{a:String(v.a||'').slice(0,20),b:String(v.b||'').slice(0,20),since:dnum(v.since)!=null?String(v.since):'',
+  return{home:HOMES[v.home]?String(v.home):'',a:String(v.a||'').slice(0,20),b:String(v.b||'').slice(0,20),since:dnum(v.since)!=null?String(v.since):'',
     events:(Array.isArray(v.events)?v.events:[]).filter(e=>e&&dnum(e.d)!=null&&e.t).slice(0,50).map(e=>({id:String(e.id||Math.random().toString(36).slice(2)),t:String(e.t).slice(0,30),d:String(e.d)}))};
 }
 
@@ -1535,6 +1608,7 @@ function useLocal(){
   $('note').textContent='로그인하면 다른 기기와 실시간으로 맞춰져요. 지금은 이 브라우저에만 저장돼요.';
   try{const a=JSON.parse(localStorage.getItem('travel-map-v1')||'[]');visits=new Map(a.filter(e=>valid(e[1])).map(([k,v])=>[k,clean(v)]))}catch(e){}
   try{couple=cleanCouple(JSON.parse(localStorage.getItem('travel-map-couple')||'{}'))}catch(e){}
+  setTimeout(applyHome,0);
   try{const w=JSON.parse(localStorage.getItem('travel-map-wish')||'[]');wishes=new Map(w.filter(e=>Array.isArray(e)&&e[1]&&e[1].t).map(([k,v])=>[String(k),cleanWish(v)]))}catch(e){}
   render();
 }
@@ -1572,6 +1646,7 @@ render();
     if(cpPending)return; // 내가 쓰는 중이면 덮어쓰지 않음
     couple=cleanCouple(snap.exists?snap.data():{});
     renderDday();if(view==='couple')renderCouple();
+    if(!homeDone)applyHome();else if(!current)render();
   },()=>{});
 })();
 (async()=>{
