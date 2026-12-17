@@ -57,6 +57,11 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 .ed .tdel{margin-left:10px;min-height:44px;padding:0 14px}
 .lnk{all:unset;cursor:pointer;color:var(--sub);text-decoration:underline;padding:10px 2px}
 .lnk:focus-visible{outline:2px solid var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.seg button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:20px;font-size:14px;color:var(--ink);display:flex;align-items:center}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fd input{width:100%}
 .pinfo.none{padding:4px 6px 4px 14px;background:transparent;border:1px dashed var(--line)}
 .pinfo .pa{display:flex;align-items:center;gap:8px;flex:none}
 .pinfo .pa .b{min-height:44px;padding:0 12px;font-size:14px}
@@ -72,7 +77,7 @@ button.p:hover{background:#cc4822}
 button.p.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 button.danger{color:#c0392b}
 #hint{padding:8px 18px 4px;font-size:13px;color:var(--sub)}
-body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.edv #res,body.edv #addBtn{display:none}
+body.cpv .bar,body.cpv #hint,body.cpv #filt,body.edv #filt,body.edv #srch,body.edv #res,body.edv #addBtn,body.edv #phPlace,body.edv .addrow{display:none}
 #body{scroll-margin-top:50px}
 #filt{display:flex;gap:8px;padding:6px 18px 2px}
 #filt input,#filt select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -218,7 +223,24 @@ body{font-size:16px;line-height:1.6}
 header{padding:14px 16px 0;border-bottom:0}
 .top{gap:8px}
 h1{font-size:20px}
-#live{margin-left:auto}
+#live{margin-left:auto;background:none;border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:36px;font:inherit;font-size:12px;color:var(--sub);cursor:pointer}
+#live b{font-weight:700;color:var(--acc)}
+#live:hover{background:rgba(127,127,127,.08)}
+@media (max-width:420px){#live b{display:none}}
+#share{border:none;border-radius:18px;padding:0;max-width:min(420px,calc(100% - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#share::backdrop{background:rgba(0,0,0,.35)}
+#share .in{padding:20px 20px 16px}
+#share h2{margin:0 0 4px;font-size:19px}
+#share .shs{margin:0 0 14px;font-size:14px;color:var(--sub)}
+#share ol{margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.6}
+#share ol li{margin-bottom:6px}
+#share .tip{font-size:13px;color:var(--sub);background:rgba(127,127,127,.08);border-radius:10px;padding:10px 12px;margin:0 0 14px;line-height:1.5}
+#share .shs.warn{color:#b26b00;font-weight:700}
+#share .b{width:100%;min-height:44px}
+#news{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2600;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100% - 24px);font-size:15px}
+#news[hidden]{display:none}
+#news span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#news .b{flex:none;min-height:40px}
 #mapSize{display:none}
 button.b.sm{min-height:36px;padding:0 10px;font-size:13px}
 #dday{margin-top:10px;padding:12px 14px}
@@ -235,6 +257,9 @@ button.b.sm{min-height:36px;padding:0 10px;font-size:13px}
 .stats b{font-size:17px}
 #qBtn{flex:none;padding:0 18px}
 #addBtn{font-size:15px;color:var(--ink)}
+.addrow{display:flex;gap:8px}
+.ph .pend{cursor:default}.addrow #addBtn{flex:1}
+#phPlace{flex:none;font-size:15px;color:var(--ink)}
 /* 패널 전체가 한 번에 스크롤, 탭은 위에 붙어 있음 */
 aside{overflow-y:auto;overscroll-behavior:contain}
 #body{flex:none;overflow:visible}
@@ -288,7 +313,7 @@ header{position:static}
   <div id="map" aria-label="대한민국 지도"></div>
   <aside>
     <header>
-      <div class="top"><h1>여행 지도</h1><span id="live"><i></i><span id="liveT">연결 중…</span></span><button class="b sm" id="mapSize" type="button">지도 크게</button></div>
+      <div class="top"><h1>여행 지도</h1><button type="button" id="live" aria-haspopup="dialog" title="둘이 같이 쓰는 법"><i></i><span id="liveT">연결 중…</span><b aria-hidden="true">같이 쓰기 ›</b></button><button class="b sm" id="mapSize" type="button">지도 크게</button></div>
       <button id="dday" type="button"><span class="who">우리 기념일</span><span class="days">사귄 날 설정하기 ›</span></button>
     </header>
     <div class="tabs" role="tablist"><button role="tab" id="tabMap" aria-selected="true">다녀온 곳</button><button role="tab" id="tabAl" aria-selected="false">앨범</button><button role="tab" id="tabCp" aria-selected="false">기념일</button></div>
@@ -296,7 +321,8 @@ header{position:static}
       <div class="where2"><div class="crumb" id="crumb"><span>대한민국 전체</span></div><div class="stats" id="stats"></div></div>
       <form class="srch" id="srch" hidden><input id="q" placeholder="장소 이름으로 추가 (예: 부산 시민공원)" autocomplete="off" enterkeyhint="search" aria-label="장소 이름으로 찾아서 추가"><button class="b p" id="qBtn">찾기</button></form>
       <div id="res" aria-live="polite"></div>
-      <button class="b" id="addBtn">＋ 지도에서 직접 찍어 추가</button>
+      <div class="addrow"><button class="b" id="addBtn">＋ 지도에서 직접 찍어 추가</button><button class="b" id="phPlace" type="button" hidden>사진으로 추가</button></div>
+      <input type="file" id="phPlaceIn" accept="image/jpeg,image/*" hidden>
     </div>
     <div id="hint"></div>
     <div id="filt" hidden><input id="fq" type="search" placeholder="이름·기록 글 검색" aria-label="목록에서 검색" autocomplete="off"><select id="fy" aria-label="연도"><option value="">모든 연도</option></select></div>
@@ -313,6 +339,18 @@ header{position:static}
   </div>
 </div>
 <input type="file" id="photoIn" accept="image/*" multiple hidden>
+<div id="news" role="status" aria-live="polite" hidden><span id="newsT"></span><button class="b sm" id="newsGo" type="button">보기</button><button class="b sm" id="newsX" type="button" aria-label="닫기">✕</button></div>
+<dialog id="share" aria-labelledby="shH"><div class="in">
+<h2 id="shH">둘이 같이 쓰기</h2>
+<p class="shs" id="shSt"></p>
+<ol>
+<li>이 화면 맨 위의 <b>공유</b> 버튼을 눌러요.</li>
+<li>상대의 Claude 계정 이메일을 넣고, 권한을 <b>편집 가능</b>으로 골라요. (보기만 가능으로 주면 상대는 볼 수만 있어요)</li>
+<li>상대는 받은 링크를 Claude에 로그인한 채로 열면 끝이에요.</li>
+</ol>
+<p class="tip">한 명이 장소·사진·기념일을 추가하거나 고치면 다른 사람 화면에도 몇 초 안에 바로 보여요. 상대가 새로 추가하면 위쪽에 알림이 떠요.</p>
+<button class="b" id="shOk" type="button">알겠어요</button>
+</div></dialog>
 <div id="toast" role="status" aria-live="polite" hidden><span id="toastT"></span><button class="b" id="toastU">되돌리기</button></div>
 
 <script src="leaflet.js"></script>
@@ -334,10 +372,17 @@ let selected=null;         // 작성 중인 장소 id ('new'는 아직 저장 �
 let draft=null;            // 새 장소 임시값
 let adding=false;
 let db=null, readOnly=false, local=false;
+const myW=new Map(); // 내가 쓴 기록(id → updated): 상대 변경과 구분
+let firstLive=true, newsId=null, newsT=null;
 let statsOpen=false;
 let fq='',fy='';         // 목록 검색어 · 연도
 const isD=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d);
-const allDates=v=>[...new Set([v.date,...(v.dates||[])].filter(isD))].sort();   // 처음 간 날 + 다시 간 날들
+// 처음 간 날은 대략도 가능: 'YYYY-MM-DD' · 'YYYY-MM'(연·월만) · 'YYYY'(연도만) · ''(기억 안 남)
+const isDA=d=>typeof d==='string'&&/^\d{4}(-\d{2}(-\d{2})?)?$/.test(d);
+const dMode=d=>isD(d)?'d':/^\d{4}-\d{2}$/.test(d||'')?'m':/^\d{4}$/.test(d||'')?'y':'n';
+const dText=d=>{const m=dMode(d);return m==='d'?kdate(d):m==='m'?`${d.slice(0,4)}년 ${+d.slice(5)}월쯤`:m==='y'?`${d}년쯤`:'날짜 모름'};
+const dShort=d=>{const m=dMode(d);return m==='d'?yymmdd(d):m==='m'?`${d.slice(2,4)}.${+d.slice(5)}월`:m==='y'?`${d.slice(2)}년`:''};
+const allDates=v=>[...new Set([...(isDA(v.date)?[v.date]:[]),...(v.dates||[]).filter(isD)])].sort();   // 처음 간 날 + 다시 간 날들
 const lastDate=v=>{const a=allDates(v);return a[a.length-1]||v.date||''};
 const match=v=>(!fy||allDates(v).some(d=>d.startsWith(fy)))&&(!fq||(v.name+' '+v.note+' '+v.sub).toLowerCase().includes(fq));
 let curSub=null;           // 열린 구·군
@@ -541,7 +586,7 @@ function drawPins(){
     const m=L.marker([v.lat,v.lng],{icon:icon(id===selected,v,id==='new'),riseOnHover:true,zIndexOffset:id===selected?1000:0,keyboard:false,draggable:drag,autoPan:true}).addTo(pins);
     if(drag){m.on('dragstart',()=>{pinDrag=true});m.on('dragend',()=>{pinDrag=false;moveTo(id,m.getLatLng())})}
     const n=allDates(v).length;
-    const label=`${esc(v.name||'새 장소')}<span class="d">${yymmdd(lastDate(v))}</span>${n>1?`<span class="c">${n}번</span>`:''}`;
+    const label=`${esc(v.name||'새 장소')}${dShort(lastDate(v))?`<span class="d">${dShort(lastDate(v))}</span>`:''}${n>1?`<span class="c">${n}번</span>`:''}`;
     const d=lay.get(id);
     m.bindTooltip(label,d?{permanent:true,direction:d[0],offset:d[1],className:'place'}:{direction:'top',offset:[0,-42],className:'place'});
     m.on('click',e=>{L.DomEvent.stop(e);if(adding)return;if(id!=='new')select(id)});
@@ -560,7 +605,7 @@ function drawGroup(id,v,d){
     const z=Math.min(map.getBoundsZoom(b.pad(.5)),map.getMaxZoom());
     if(z>map.getZoom()+.5&&map.getZoom()<16){map.flyToBounds(b,{padding:[70,70],maxZoom:Math.min(z,17),duration:.6});return}
     const box=document.createElement('div');box.className='gpop';
-    box.innerHTML=`<b>이 자리의 ${g.length}곳</b>`+g.map(x=>`<button type="button" data-id="${esc(x.id)}">${esc(x.v.name||'새 장소')}<span>${yymmdd(lastDate(x.v))}</span></button>`).join('');
+    box.innerHTML=`<b>이 자리의 ${g.length}곳</b>`+g.map(x=>`<button type="button" data-id="${esc(x.id)}">${esc(x.v.name||'새 장소')}<span>${dShort(lastDate(x.v))}</span></button>`).join('');
     box.onclick=ev=>{const t=ev.target.closest('button');if(t){map.closePopup();select(t.dataset.id)}};
     L.popup({offset:[0,-34],closeButton:false,autoPanPadding:[20,20]}).setLatLng(m.getLatLng()).setContent(box).openOn(map);
   });
@@ -585,6 +630,8 @@ function showAll(){current=null;curSub=null;selected=null;draft=null;view='map';
 
 /* ---------- 오른쪽 패널 ---------- */
 function render(){
+  // 사진으로 추가하던 중 새 장소를 그만두면 대기 중인 사진도 버림
+  if(phPending&&selected!=='new'&&!adding)clearPhPending();
   restyle();drawMuni();drawPins();
   const c=counts();
   const crumb=$('crumb');
@@ -626,7 +673,7 @@ function renderList(shown){
       ${current?'':`<h3><span>${esc(r)}</span><button data-r="${esc(r)}">${by[r].length}곳 보기 ›</button></h3>`}
       ${by[r].map(([id,v])=>`<button class="item" data-id="${esc(id)}"><span class="dot"></span><span class="tx">
         <span class="nm">${esc(v.name)}</span>
-        <span class="mt">${dnum(lastDate(v))!=null?kdate(lastDate(v)):''}${allDates(v).length>1?` · <b class="cnt">${allDates(v).length}번 갔어요</b>`:''}${v.sub?' · '+esc(v.sub):''}</span>
+        <span class="mt">${esc(dText(lastDate(v)))}${allDates(v).length>1?` · <b class="cnt">${allDates(v).length}번 갔어요</b>`:''}${v.sub?' · '+esc(v.sub):''}</span>
         ${v.note?`<span class="pv">${esc(v.note)}</span>`:''}</span>${v.photos.length?`<img class="th" src="/_blob/${esc(v.photos[0])}" alt="" loading="lazy">`:''}</button>`).join('')}
     </div>`).join('');
   body.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openRegion(b.dataset.r));
@@ -688,7 +735,11 @@ function renderEditor(){
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
     <div id="pinfoBox">${infoCard(v,isNew)}</div>
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
-    <label>처음 간 날<input id="fDate" type="date"></label>
+    <div class="fd"><div class="where" id="fdL">처음 간 날</div>
+      <div class="seg" id="fDm" role="group" aria-labelledby="fdL"><button type="button" data-m="d">날짜</button><button type="button" data-m="m">연·월만</button><button type="button" data-m="y">연도만</button><button type="button" data-m="n">기억 안 나요</button></div>
+      <input id="fDate" type="date" aria-label="처음 간 날"><input id="fMon" type="month" aria-label="처음 간 연·월" placeholder="2024-05" hidden><input id="fYear" type="number" min="1950" max="2100" inputmode="numeric" placeholder="예: 2019" aria-label="처음 간 해" hidden>
+      <div class="where" id="fdN" hidden>괜찮아요. 날짜 없이도 저장돼요. 나중에 떠오르면 바꾸면 돼요.</div>
+    </div>
     <div class="more"><div class="where">다시 간 날</div><div id="fDates"></div><button class="b" type="button" id="addDate">＋ 다시 간 날 추가</button></div>
     <label>여행 기록<textarea id="fNote" maxlength="20000" placeholder="누구랑 갔는지, 뭘 먹었는지, 기억하고 싶은 것을 자유롭게 적어 보세요."></textarea></label>
     <div><div class="where" style="margin-bottom:6px">사진 <span id="phMsg"></span></div><div class="ph" id="ph"></div></div>
@@ -698,12 +749,12 @@ function renderEditor(){
     </div>
     <div class="confirm" id="cf"><span>정말 지울까요? 기록과 사진도 함께 지워져요.</span><button class="b danger" id="cfYes">지우기</button><button class="b" id="cfNo">그대로 두기</button></div>
   </div>`;
-  $('fName').value=v.name||'';$('fDate').value=v.date||today();$('fNote').value=v.note||'';
+  $('fName').value=v.name||'';setDateUI(v.date??today());$('fNote').value=v.note||'';bindDateUI();
   drawDates(v.dates||[]);
   $('addDate').hidden=readOnly;
   $('addDate').onclick=()=>{const box=$('fDates');box.insertAdjacentHTML('beforeend',dateRow(today()));const ins=box.querySelectorAll('input');ins[ins.length-1].focus();box.dispatchEvent(new Event('input'))};
   $('fDates').addEventListener('click',e=>{const b=e.target.closest('.rm');if(!b)return;b.parentElement.remove();$('fDates').dispatchEvent(new Event('input'))});
-  [$('fName'),$('fDate'),$('fNote')].forEach(el=>{el.disabled=readOnly});
+  [$('fName'),$('fDate'),$('fMon'),$('fYear'),$('fNote'),...$('fDm').children].forEach(el=>{el.disabled=readOnly});
   drawPhotos(v,isNew);bindInfo();
   $('edBack').onclick=()=>{flush();if(selected==='new'){draft=null}selected=null;render()};
   if(isNew){
@@ -711,7 +762,7 @@ function renderEditor(){
     $('fName').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();createNew()}});$('fCancel').onclick=()=>{draft=null;selected=null;render()};
     $('fName').addEventListener('input',()=>{draft.name=$('fName').value;drawPins()});
     if(v.name)$('fName').value=v.name;
-    $('fDate').addEventListener('input',()=>{draft.date=$('fDate').value;drawPins()});
+    $('fDate').addEventListener('input',()=>{draft.date=readDateUI()??draft.date;drawPins()});
     $('fDates').addEventListener('input',()=>{draft.dates=readDates();drawPins()});
     // 이름이 이미 있으면(검색으로 고름) 휴대폰에선 자판을 띄우지 않고 이름·날짜가 보이게 두기. 컴퓨터는 화면을 움직이지 않고 기록 칸에 바로 쓰게
     setTimeout(()=>{if(!v.name)$('fName').focus();else if(!matchMedia('(pointer:coarse)').matches)$('fNote').focus({preventScroll:true})},60);
@@ -726,12 +777,41 @@ function renderEditor(){
   }
 }
 const dateRow=d=>`<div class="dr"><input type="date" value="${esc(d)}" aria-label="다시 간 날"${readOnly?' disabled':''}>${readOnly?'':'<button class="b rm" type="button" aria-label="이 날 빼기">빼기</button>'}</div>`;
+// 처음 간 날 입력: 날짜 / 연·월만 / 연도만 / 기억 안 나요
+function setDateUI(d){
+  const m=dMode(d);$('fDm').dataset.m=m;
+  [...$('fDm').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  $('fDate').hidden=m!=='d';$('fMon').hidden=m!=='m';$('fYear').hidden=m!=='y';$('fdN').hidden=m!=='n';
+  if(m==='d')$('fDate').value=d;if(m==='m')$('fMon').value=d;if(m==='y')$('fYear').value=d;
+}
+function readDateUI(){
+  const m=$('fDm')?.dataset.m||'d';
+  if(m==='d'){const v=$('fDate').value;return isD(v)?v:null}
+  if(m==='m'){const v=$('fMon').value.trim();return /^\d{4}-\d{2}$/.test(v)?v:null}
+  if(m==='y'){const v=$('fYear').value.trim();return /^\d{4}$/.test(v)&&+v>=1950&&+v<=2100?v:null}
+  return '';
+}
+function dateFocus(){const m=$('fDm').dataset.m;({d:$('fDate'),m:$('fMon'),y:$('fYear')})[m]?.focus()}
+function bindDateUI(){
+  const fire=()=>$('fDate').dispatchEvent(new Event('input'));
+  $('fMon').oninput=fire;$('fYear').oninput=fire;
+  $('fDm').onclick=e=>{
+    const b=e.target.closest('button');if(!b||readOnly)return;
+    // 고를 때 이미 적은 값을 이어서 씀(예: 2024-05-03 → 2024-05 → 2024)
+    const cur=readDateUI()||$('fDate').value||$('fMon').value||$('fYear').value||today(),m=b.dataset.m;
+    const y=cur.slice(0,4),mo=cur.slice(5,7)||today().slice(5,7);
+    setDateUI(m==='d'?(isD(cur)?cur:`${y}-${mo}-01`):m==='m'?`${y}-${mo}`:m==='y'?y:'');
+    if(m==='d'&&!isD(cur))$('fDate').value=`${y}-${mo}-01`;
+    fire();dateFocus();
+  };
+}
 function drawDates(ds){$('fDates').innerHTML=ds.filter(isD).map(dateRow).join('')}
 function readDates(){return [...$('fDates').querySelectorAll('input')].map(i=>i.value).filter(isD).slice(0,100)}
 // 다른 기기에서 바뀐 내용을 반영하되, 지금 쓰고 있는 칸은 건드리지 않음
 function patchEditor(v){
   if(selected==='new'||pending)return;
-  [['fName','name'],['fDate','date'],['fNote','note']].forEach(([id,k])=>{const el=$(id);if(el&&document.activeElement!==el&&el.value!==(v[k]||''))el.value=v[k]||''});
+  if(!document.querySelector('.fd')?.contains(document.activeElement)&&readDateUI()!==(v.date||''))setDateUI(v.date||'');
+  [['fName','name'],['fNote','note']].forEach(([id,k])=>{const el=$(id);if(el&&document.activeElement!==el&&el.value!==(v[k]||''))el.value=v[k]||''});
   if($('fDates')&&!$('fDates').contains(document.activeElement)&&readDates().join()!==(v.dates||[]).join())drawDates(v.dates||[]);
   showSaved(v.updated);
   drawPhotos(v,false);
@@ -781,7 +861,7 @@ function showSaved(t){const s=$('saved');if(!s)return;s.textContent=t?'저장됨
 
 /* ---------- 저장 ---------- */
 let pending=null,timer=null,writing=Promise.resolve();
-function readForm(){return{name:$('fName').value.trim().slice(0,60),date:$('fDate').value,note:$('fNote').value.slice(0,20000),dates:readDates()}}
+function readForm(){return{name:$('fName').value.trim().slice(0,60),date:readDateUI(),note:$('fNote').value.slice(0,20000),dates:readDates()}}
 function queueSave(){
   if(readOnly)return;
   pending=selected;$('saved').textContent='쓰는 중…';
@@ -791,12 +871,13 @@ function flush(){
   clearTimeout(timer);
   const id=pending;pending=null;
   if(!id||!visits.has(id)||!$('fName'))return;
-  const f=readForm();if(!f.name||!f.date){$('saved').textContent='이름과 날짜는 꼭 적어 주세요';return}
+  const f=readForm();if(!f.name||f.date==null){$('saved').textContent=f.name?'날짜를 다 적거나 ‘기억 안 나요’를 골라 주세요':'장소 이름은 꼭 적어 주세요';return}
   const rec={...visits.get(id),...f,updated:Date.now()};
   visits.set(id,rec);drawPins();
   write(id,rec);
 }
 function write(id,rec){
+  myW.set(id,rec.updated);
   writing=writing.then(async()=>{
     try{
       if(db)await db.doc('visits/'+id).set(rec);else saveLocal();
@@ -805,7 +886,7 @@ function write(id,rec){
   });
 }
 function onWriteError(e){
-  if(e&&e.code==='invalid_argument'){readOnly=true;setLive('warn','읽기 전용');}
+  if(e&&/invalid_argument|permission|denied|not_granted|forbidden/.test(e.code||'')){readOnly=true;setLive('warn','보기만 가능');}
   else if(e&&e.code==='quota_exceeded'){setLive('warn','저장 공간이 가득 찼어요');}
   else setLive('warn','저장 실패 — 다시 시도해 주세요');
   const s=$('saved');if(s)s.textContent='저장하지 못했어요';
@@ -813,12 +894,14 @@ function onWriteError(e){
 function createNew(){
   const f=readForm();
   if(!f.name){$('fName').focus();return}
-  if(!f.date){$('fDate').focus();return}
+  if(f.date==null){dateFocus();return}
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   const rec={...f,lat:draft.lat,lng:draft.lng,region:draft.region,sub:draft.sub,photos:[],...(draft.info?{info:draft.info}:{}),updated:Date.now()};
+  const pf=phPending&&phPending.file;clearPhPending();
   visits.set(id,rec);draft=null;selected=id;edId=null;
   write(id,rec);
   render();
+  if(pf&&assets&&!readOnly)uploadFiles(id,[pf]);
 }
 // 지운 장소는 8초 동안 되돌릴 수 있음. 사진은 그 뒤에 지움
 let undo=null;
@@ -848,12 +931,13 @@ let upBusy=false;
 function drawPhotos(v,isNew){
   const box=$('ph');if(!box)return;
   const ids=v.photos||[];
-  const key=ids.join(',')+'|'+isNew+'|'+!!assets+'|'+upBusy;
+  const key=ids.join(',')+'|'+isNew+'|'+!!assets+'|'+upBusy+'|'+(isNew&&phPending?phPending.url:'');
   if(box.dataset.k===key)return;box.dataset.k=key;
   let h=ids.map((id,i)=>`<button data-i="${i}" aria-label="사진 ${i+1} 크게 보기"><img src="/_blob/${esc(id)}" alt="" loading="lazy"></button>`).join('');
   $('phMsg').textContent='';
   // 새 장소: 사진을 누르면 장소를 먼저 저장하고 바로 사진 고르기
-  if(isNew&&assets&&!readOnly){h+=`<button class="up" id="phAdd">+ 사진<br><small>저장하고 붙여요</small></button>`}
+  if(isNew&&phPending){h=`<button type="button" class="pend" aria-label="고른 사진"><img src="${phPending.url}" alt=""></button>`;$('phMsg').textContent=assets&&!readOnly?'· 저장하면 이 사진도 같이 붙어요':'· 이 화면에서는 사진을 붙일 수 없어서 위치·날짜만 썼어요'}
+  else if(isNew&&assets&&!readOnly){h+=`<button class="up" id="phAdd">+ 사진<br><small>저장하고 붙여요</small></button>`}
   else if(isNew)$('phMsg').textContent='· 저장한 뒤에 붙일 수 있어요';
   else if(assets&&!readOnly&&ids.length<20)h+=`<button class="up" id="phAdd">${upBusy?'올리는 중…':'+ 사진<br><small>여러 장 가능</small>'}</button>`;
   else if(!assets&&!ids.length)$('phMsg').textContent='· 편집 권한이 있는 사람만 붙일 수 있어요';
@@ -863,7 +947,7 @@ function drawPhotos(v,isNew){
     if(upBusy)return;
     if(selected==='new'){
       const f=readForm();
-      if(!f.name||!f.date){$('phMsg').textContent='· 이름과 날짜를 먼저 적어 주세요';(f.name?$('fDate'):$('fName')).focus();return}
+      if(!f.name||f.date==null){$('phMsg').textContent='· 이름과 날짜를 먼저 적어 주세요';f.name?dateFocus():$('fName').focus();return}
       createNew();if(selected==='new')return;
     }
     $('photoIn').click();
@@ -879,9 +963,12 @@ async function shrink(file){
     return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.85));
   }catch(e){return file}
 }
-$('photoIn').onchange=async e=>{
+$('photoIn').onchange=e=>{
   const files=[...e.target.files].slice(0,10);e.target.value='';
-  const id=selected;if(!files.length||!assets||!visits.has(id))return;
+  uploadFiles(selected,files);
+};
+async function uploadFiles(id,files){
+  if(!files.length||!assets||!visits.has(id))return;
   upBusy=true;drawPhotos(visits.get(id),false);
   let added=[],err='';
   for(const f of files){
@@ -909,7 +996,7 @@ function showLb(){
   lbI=(lbI+it.length)%it.length;
   const cur=it[lbI],v=visits.get(cur.vid)||{};
   $('lbImg').src='/_blob/'+cur.pid;$('lbCnt').textContent=(lbI+1)+' / '+it.length;
-  $('lbCap').textContent=(v.name||'')+(lastDate(v)?' · '+kdate(lastDate(v)):'');
+  $('lbCap').textContent=(v.name||'')+(lastDate(v)?' · '+dText(lastDate(v)):'');
   $('lbGo').hidden=!lbAlbum;
   $('lbPrev').hidden=$('lbNext').hidden=it.length<2;
   const d=$('lbDel');d.hidden=!assets||readOnly;d.textContent='사진 지우기';d.dataset.sure='';
@@ -920,7 +1007,7 @@ function renderAlbum(){
   const groups=[];
   it.forEach((x,i)=>{const v=visits.get(x.vid),m=lastDate(v).slice(0,7);let g=groups[groups.length-1];if(!g||g.m!==m)groups.push(g={m,items:[]});g.items.push([x,i,v])});
   body.innerHTML=`<div class="al"><div class="where">사진 ${it.length}장 · ${new Set(it.map(x=>x.vid)).size}곳</div>`+groups.map(g=>`
-    <h3>${g.m?esc(g.m.slice(0,4))+'년 '+(+g.m.slice(5))+'월':'날짜 없음'}</h3>
+    <h3>${g.m.length===7?esc(g.m.slice(0,4))+'년 '+(+g.m.slice(5))+'월':g.m.length===4?esc(g.m)+'년':'날짜 모름'}</h3>
     <div class="ag">${g.items.map(([x,i,v])=>`<button data-i="${i}" aria-label="${esc(v.name)} 사진 크게 보기"><img src="/_blob/${esc(x.pid)}" alt="" loading="lazy"><span>${esc(v.name)}</span></button>`).join('')}</div>`).join('')+'</div>';
   body.querySelectorAll('.ag button').forEach(b=>b.onclick=()=>openLb(+b.dataset.i,true));
 }
@@ -1001,24 +1088,74 @@ $('srch').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value.
 })();
 
 /* ---------- 추가 ---------- */
-function setAdding(on){
-  adding=on;document.body.classList.toggle('adding',on);
+function setAdding(on,keep){
+  adding=on;if(!on&&!keep&&phPending){clearPhPending()}document.body.classList.toggle('adding',on);
   const b=$('addBtn');b.classList.toggle('on',on);b.textContent=on?'찍기 취소 (Esc)':'＋ 지도에서 직접 찍어 추가';
   $('hint').textContent=on?(current?'지도에서 다녀온 곳을 눌러 주세요. 확대할수록 정확해요.':'지도에서 다녀온 곳을 눌러 주세요. 먼저 지역을 눌러 확대하면 더 정확해요.'):'';
 }
-$('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding)};
-function place(ll,name,info){
+$('addBtn').onclick=()=>{if(readOnly)return;setAdding(!adding);if(!adding&&phPending){clearPhPending();render()}};
+
+/* ---------- 사진으로 추가: 사진 속 위치(GPS)·찍은 날짜 읽기 ---------- */
+let phPending=null; // {file,url,date}
+function clearPhPending(){if(phPending){URL.revokeObjectURL(phPending.url);phPending=null}}
+// JPEG의 EXIF에서 GPS 위도·경도와 찍은 날짜만 읽음(다른 정보는 쓰지 않음)
+async function readExif(file){
+  try{
+    const dv=new DataView(await file.slice(0,262144).arrayBuffer());
+    if(dv.getUint16(0)!==0xFFD8)return null;
+    let o=2;
+    while(o+4<dv.byteLength){
+      const mk=dv.getUint16(o),len=dv.getUint16(o+2);
+      if(mk===0xFFE1&&dv.getUint32(o+4)===0x45786966){ // 'Exif'
+        const t=o+10,le=dv.getUint16(t)===0x4949,u16=x=>dv.getUint16(x,le),u32=x=>dv.getUint32(x,le);
+        const ifd=(at,want)=>{const r={},n=u16(t+at);for(let i=0;i<n;i++){const e=t+at+2+i*12,tag=u16(e);if(want.includes(tag))r[tag]={type:u16(e+2),cnt:u32(e+4),off:e+8}}return r};
+        const val=f=>f.cnt*(f.type===5?8:1)>4?t+u32(f.off):f.off;
+        const str=f=>{let x='';const p=val(f);for(let i=0;i<f.cnt-1&&p+i<dv.byteLength;i++)x+=String.fromCharCode(dv.getUint8(p+i));return x};
+        const rat3=f=>{const p=val(f),r=i=>u32(p+i*8)/(u32(p+i*8+4)||1);return r(0)+r(1)/60+r(2)/3600};
+        const i0=ifd(u32(t+4),[0x8769,0x8825,0x0132]);let date='',lat=null,lng=null;
+        if(i0[0x8769]){const ex=ifd(u32(i0[0x8769].off),[0x9003]);if(ex[0x9003])date=str(ex[0x9003])}
+        if(!date&&i0[0x0132])date=str(i0[0x0132]);
+        if(i0[0x8825]){const g=ifd(u32(i0[0x8825].off),[1,2,3,4]);if(g[2]&&g[4]){lat=rat3(g[2])*(g[1]&&str(g[1])==='S'?-1:1);lng=rat3(g[4])*(g[3]&&str(g[3])==='W'?-1:1)}}
+        const m=/^(\d{4}):(\d{2}):(\d{2})/.exec(date);
+        return{date:m&&isD(`${m[1]}-${m[2]}-${m[3]}`)?`${m[1]}-${m[2]}-${m[3]}`:'',lat:isFinite(lat)&&lat?lat:null,lng:isFinite(lng)&&lng?lng:null};
+      }
+      if(mk===0xFFDA||(mk&0xFF00)!==0xFF00)break;
+      o+=2+len;
+    }
+  }catch(e){}
+  return null;
+}
+$('phPlace').hidden=false;
+$('phPlace').onclick=()=>{if(!readOnly)$('phPlaceIn').click()};
+$('phPlaceIn').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  clearPhPending();
+  const ex=await readExif(file);
+  phPending={file,url:URL.createObjectURL(file),date:ex&&ex.date||''};
+  if(ex&&ex.lat!=null&&inKorea(ex.lat,ex.lng)){
+    place(L.latLng(ex.lat,ex.lng),'',null,{exact:true});
+    $('hint').textContent='';
+  }else{
+    setAdding(true);
+    $('hint').textContent=(ex&&ex.lat!=null?'사진 위치가 대한민국 밖이에요.':'이 사진에는 위치 정보가 없어요.')+(phPending.date?` 찍은 날(${kdate(phPending.date)})은 넣어 둘게요.`:'')+' 지도에서 다녀온 곳을 눌러 주세요.';
+  }
+};
+function place(ll,name,info,opt){
+  opt=opt||{};
   const loc=locate(ll.lat,ll.lng);
   // 전국 지도에서 찍으면 먼저 그 지역으로 확대하고, 한 번 더 정확한 자리를 찍게 함
-  if(!name&&!current){
+  if(!name&&!current&&!opt.exact){
     openRegion(loc.region);setAdding(true);
     $('hint').textContent=`${SHORT[loc.region]||loc.region}(으)로 확대했어요. 이제 다녀온 정확한 자리를 눌러 주세요.`;
     return;
   }
-  setAdding(false);flush();
-  draft={name:name||'',date:today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc,...(info?{info}:{})};
+  setAdding(false,true);flush();
+  // 사진으로 추가 중이면 사진 날짜를 처음 간 날로
+  const pd=phPending&&phPending.date;
+  draft={name:name||'',date:pd||today(),dates:[],note:'',lat:+ll.lat.toFixed(6),lng:+ll.lng.toFixed(6),...loc,...(info?{info}:{})};
+  const go0=opt.exact;
   selected='new';edId=null;
-  const go=name?()=>map.flyTo(ll,12,{duration:.6}):()=>{if(!map.getBounds().pad(-.1).contains(ll))map.panTo(ll)};
+  const go=name||go0?()=>map.flyTo(ll,go0?13:12,{duration:.6}):()=>{if(!map.getBounds().pad(-.1).contains(ll))map.panTo(ll)};
   if(current!==loc.region)openRegion(loc.region,go);else{render();setTimeout(go,80)}
 }
 document.addEventListener('keydown',e=>{
@@ -1117,6 +1254,23 @@ function cleanCouple(v){
 }
 
 /* ---------- 실시간 연결 ---------- */
+function showNews(ch){
+  const [id,v,what]=ch[ch.length-1];
+  newsId=id;
+  $('newsT').textContent=`‘${v.name}’ ${what==='추가'?'추가됨':'수정됨'}${ch.length>1?` 외 ${ch.length-1}곳`:''}`;
+  $('news').hidden=false;clearTimeout(newsT);newsT=setTimeout(()=>{$('news').hidden=true},8000);
+}
+$('newsGo').onclick=()=>{$('news').hidden=true;if(newsId&&visits.has(newsId))select(newsId)};
+$('newsX').onclick=()=>{$('news').hidden=true};
+$('live').onclick=()=>{
+  const st=$('shSt');st.className='shs';
+  if(local){st.textContent='지금은 이 기기에만 저장되고 있어요. Claude에 로그인한 채로 열어야 같이 쓸 수 있어요.';st.classList.add('warn')}
+  else if(readOnly){st.textContent='지금 이 화면은 보기만 가능해요. 상대에게 ‘편집 가능’으로 다시 공유해 달라고 해 주세요.';st.classList.add('warn')}
+  else st.textContent=$('live').classList.contains('on')?'지금 실시간으로 연결돼 있어요. 둘 다 같은 기록을 봐요.':'연결하는 중이에요…';
+  $('share').showModal();$('shOk').focus();
+};
+$('shOk').onclick=()=>$('share').close();
+$('share').addEventListener('click',e=>{if(e.target===$('share'))$('share').close()});
 function setLive(kind,text){const l=$('live');l.className=kind;$('liveT').textContent=text}
 function valid(v){return v&&typeof v.name==='string'&&isFinite(v.lat)&&isFinite(v.lng)&&typeof v.region==='string'}
 const okId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{8,64}$/.test(x);
@@ -1143,6 +1297,14 @@ render();
     snap.docs.forEach(d=>{const v=d.data();if(valid(v))next.set(d.id,clean(v))});
     // 내가 아직 보내지 않은 글은 유지
     if(pending&&visits.has(pending))next.set(pending,visits.get(pending));
+    if(!snap.metadata.fromCache){
+      if(firstLive)firstLive=false;
+      else{
+        const ch=[];
+        next.forEach((v,id)=>{const o=visits.get(id);if(myW.get(id)===v.updated)return;if(!o)ch.push([id,v,'추가']);else if(o.updated!==v.updated)ch.push([id,v,'수정'])});
+        if(ch.length)showNews(ch);
+      }
+    }
     visits=next;
     if(selected&&selected!=='new'&&!visits.has(selected))selected=null;
     render();
