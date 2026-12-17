@@ -54,6 +54,9 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 .pinfo .inf{margin-top:4px;font-size:13px;color:var(--sub)}
 .pinfo .pf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 .pinfo .pf small{font-size:12px;color:var(--sub)}
+.ed .tdel{margin-left:10px;min-height:44px;padding:0 14px}
+.lnk{all:unset;cursor:pointer;color:var(--sub);text-decoration:underline;padding:10px 2px}
+.lnk:focus-visible{outline:2px solid var(--acc)}
 .pinfo.none{padding:4px 6px 4px 14px;background:transparent;border:1px dashed var(--line)}
 .pinfo .pa{display:flex;align-items:center;gap:8px;flex:none}
 .pinfo .pa .b{min-height:44px;padding:0 12px;font-size:14px}
@@ -681,7 +684,7 @@ function renderEditor(){
   edId=selected;
   requestAnimationFrame(()=>{const a=document.querySelector('aside'),y=body.getBoundingClientRect().top-a.getBoundingClientRect().top+a.scrollTop-48;if(a.scrollTop>y||(selected==='new'&&innerWidth<700))a.scrollTop=Math.max(0,y)});
   body.innerHTML=`<div class="ed">
-    <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
+    <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span>${isNew||readOnly?'':'<button class="b danger tdel" id="fDelTop" type="button">지우기</button>'}</div>
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
     <div id="pinfoBox">${infoCard(v,isNew)}</div>
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
@@ -715,6 +718,8 @@ function renderEditor(){
   }else{
     ['fName','fDate','fNote','fDates'].forEach(k=>$(k).addEventListener('input',queueSave));
     $('fDel').onclick=()=>$('cf').classList.add('show');
+    // 위쪽 '지우기': 아래 확인 칸을 열고 그 자리로 이동
+    $('fDelTop').onclick=()=>{$('cf').classList.add('show');$('cf').scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>$('cfNo').focus({preventScroll:true}),350)};
     $('cfNo').onclick=()=>$('cf').classList.remove('show');
     $('cfYes').onclick=remove;
     showSaved(v.updated);
@@ -743,9 +748,15 @@ function infoCard(v,isNew){
     return `<div class="pinfo none"><div class="pf"><small id="infoMsg">${can?'어떤 곳인지 소개·시간·요금을 찾아 붙일 수 있어요':''}</small><span class="pa">${can?`<button class="b" type="button" id="infoGet">장소 정보 찾기</button>`:''}<a class="pl" href="${esc(imgUrl(v.name,(v.region||'')+' '+(v.sub||'')))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></span></div></div>`;
   }
   const inf=[i.hours&&'🕐 '+i.hours,i.fee].filter(Boolean).map(esc).join(' · ');
-  return `<div class="pinfo">${i.kind?`<span class="kd">${esc(i.kind)}</span>`:''}${i.desc?`<p>${esc(i.desc)}</p>`:''}${inf?`<div class="inf">${inf}</div>`:''}<div class="pf"><small>웹 검색 요약 · 틀릴 수 있어요</small><a class="pl" href="${esc(imgUrl(v.name||'',i.addr))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></div></div>`;
+  return `<div class="pinfo">${i.kind?`<span class="kd">${esc(i.kind)}</span>`:''}${i.desc?`<p>${esc(i.desc)}</p>`:''}${inf?`<div class="inf">${inf}</div>`:''}<div class="pf"><small>웹 검색 요약 · 틀릴 수 있어요${!isNew&&!readOnly?' · <button class="lnk" type="button" id="infoDel">정보 지우기</button>':''}</small><a class="pl" href="${esc(imgUrl(v.name||'',i.addr))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></div></div>`;
 }
 function bindInfo(){
+  const d=$('infoDel');
+  if(d)d.onclick=()=>{
+    const id=selected,cur=visits.get(id);if(!cur||!cur.info)return;
+    const rec={...cur,updated:Date.now()};delete rec.info;visits.set(id,rec);write(id,rec);
+    const box=$('pinfoBox');box.innerHTML=infoCard(rec,false);box.dataset.k=JSON.stringify(null)+rec.name;bindInfo();
+  };
   const b=$('infoGet');if(!b)return;
   b.onclick=async()=>{
     const id=selected,v=visits.get(id);if(!v||infoBusy||!sample)return;
