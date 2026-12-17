@@ -54,6 +54,10 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 .pinfo .inf{margin-top:4px;font-size:13px;color:var(--sub)}
 .pinfo .pf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
 .pinfo .pf small{font-size:12px;color:var(--sub)}
+.pinfo.none{padding:4px 6px 4px 14px;background:transparent;border:1px dashed var(--line)}
+.pinfo .pa{display:flex;align-items:center;gap:8px;flex:none}
+.pinfo .pa .b{min-height:44px;padding:0 12px;font-size:14px}
+.pinfo.none .pf{flex-wrap:wrap}
 .pinfo .pl{display:flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;color:var(--acc);text-decoration:none}
 #res .msg{font-size:13px;color:var(--sub);padding:4px 2px}
 #res .msg a{color:var(--acc)}
@@ -679,7 +683,7 @@ function renderEditor(){
   body.innerHTML=`<div class="ed">
     <div class="row"><button class="b" id="edBack">‹ 목록</button><span class="saved" id="saved"></span></div>
     <div class="where">${esc(v.region)}${v.sub?' '+esc(v.sub):''} · 위치가 다르면 지도 위 검은 핀을 끌어서 옮기세요</div>
-    ${infoCard(v)}
+    <div id="pinfoBox">${infoCard(v,isNew)}</div>
     <label>장소 이름<input class="title" id="fName" maxlength="60" placeholder="예: 롯데백화점 부산본점" autocomplete="off"></label>
     <label>처음 간 날<input id="fDate" type="date"></label>
     <div class="more"><div class="where">다시 간 날</div><div id="fDates"></div><button class="b" type="button" id="addDate">＋ 다시 간 날 추가</button></div>
@@ -697,7 +701,7 @@ function renderEditor(){
   $('addDate').onclick=()=>{const box=$('fDates');box.insertAdjacentHTML('beforeend',dateRow(today()));const ins=box.querySelectorAll('input');ins[ins.length-1].focus();box.dispatchEvent(new Event('input'))};
   $('fDates').addEventListener('click',e=>{const b=e.target.closest('.rm');if(!b)return;b.parentElement.remove();$('fDates').dispatchEvent(new Event('input'))});
   [$('fName'),$('fDate'),$('fNote')].forEach(el=>{el.disabled=readOnly});
-  drawPhotos(v,isNew);
+  drawPhotos(v,isNew);bindInfo();
   $('edBack').onclick=()=>{flush();if(selected==='new'){draft=null}selected=null;render()};
   if(isNew){
     $('fSave').onclick=createNew;
@@ -726,12 +730,41 @@ function patchEditor(v){
   if($('fDates')&&!$('fDates').contains(document.activeElement)&&readDates().join()!==(v.dates||[]).join())drawDates(v.dates||[]);
   showSaved(v.updated);
   drawPhotos(v,false);
+  const ib=$('pinfoBox'),ik=JSON.stringify(v.info||null)+v.name;if(ib&&ib.dataset.k!==ik&&!infoBusy){ib.dataset.k=ik;ib.innerHTML=infoCard(v,false);bindInfo()}
 }
 // 검색으로 찾을 때 받은 장소 소개(웹 검색 요약)와 사진 보기 링크
-function infoCard(v){
-  const i=v.info;if(!i)return'';
+let infoBusy=false;
+function infoCard(v,isNew){
+  const i=v.info;
+  // 정보가 없는 장소: 사진 링크는 늘, 정보 찾기는 저장된 장소에서 이름 찾기를 쓸 수 있을 때
+  if(!i){
+    if(isNew||!v.name)return'';
+    const can=sample&&!readOnly;
+    return `<div class="pinfo none"><div class="pf"><small id="infoMsg">${can?'어떤 곳인지 소개·시간·요금을 찾아 붙일 수 있어요':''}</small><span class="pa">${can?`<button class="b" type="button" id="infoGet">장소 정보 찾기</button>`:''}<a class="pl" href="${esc(imgUrl(v.name,(v.region||'')+' '+(v.sub||'')))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></span></div></div>`;
+  }
   const inf=[i.hours&&'🕐 '+i.hours,i.fee].filter(Boolean).map(esc).join(' · ');
   return `<div class="pinfo">${i.kind?`<span class="kd">${esc(i.kind)}</span>`:''}${i.desc?`<p>${esc(i.desc)}</p>`:''}${inf?`<div class="inf">${inf}</div>`:''}<div class="pf"><small>웹 검색 요약 · 틀릴 수 있어요</small><a class="pl" href="${esc(imgUrl(v.name||'',i.addr))}" target="_blank" rel="noopener noreferrer">사진 보기 ↗</a></div></div>`;
+}
+function bindInfo(){
+  const b=$('infoGet');if(!b)return;
+  b.onclick=async()=>{
+    const id=selected,v=visits.get(id);if(!v||infoBusy||!sample)return;
+    infoBusy=true;b.disabled=true;b.textContent='찾는 중…';$('infoMsg').textContent='웹에서 찾는 중이에요 (처음엔 사용 허락 창이 떠요)';
+    const prompt=`대한민국 ${v.region} ${v.sub||''}에 있는 장소 "${v.name}" (위도 ${v.lat}, 경도 ${v.lng} 근처)이 어떤 곳인지 알려 주세요.
+${canWeb?'웹 검색으로 확인하세요. ':''}모르는 값은 빈 문자열로 두고 지어내지 마세요. 이 위치 근처의 그 장소가 아니면 {} 만 답하세요.
+JSON 객체 하나만 답하세요: {"kind":"공원·카페·맛집·숙소·관광지·쇼핑·전시·기타 중 하나","desc":"어떤 곳인지 한두 문장(70자 이내)","hours":"운영 시간(짧게)","fee":"입장료·가격대(짧게)","address":"도로명 또는 지번 주소"}`;
+    let info=null,err='';
+    try{
+      let out=await sample.json(prompt,canWeb?{webSearch:true}:{});
+      if(Array.isArray(out))out=out[0];
+      info=cleanInfo(out&&{...out,addr:out.address});
+      if(!info)err='이 장소의 정보를 찾지 못했어요';
+    }catch(e){err=e&&e.code==='rate_limited'?'잠시 뒤에 다시 눌러 주세요':e&&e.code==='cancelled'?'':'찾는 중 문제가 생겼어요'}
+    infoBusy=false;
+    const cur=visits.get(id);
+    if(info&&cur){const rec={...cur,info,updated:Date.now()};visits.set(id,rec);write(id,rec)}
+    if(selected===id&&$('pinfoBox')){const now=visits.get(id);$('pinfoBox').innerHTML=infoCard(now,false);$('pinfoBox').dataset.k=JSON.stringify(now.info||null)+now.name;bindInfo();if(err&&$('infoMsg'))$('infoMsg').textContent=err}
+  };
 }
 function showSaved(t){const s=$('saved');if(!s)return;s.textContent=t?'저장됨 '+new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}
 
