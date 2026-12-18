@@ -870,6 +870,8 @@ function openSub(name){
 }
 function openRegion(name,then){
   if(current!==name)curSub=null;
+  // 지금 보던 권역 밖의 시·도로 가면 위 경로도 그 시·도가 속한 권역으로 맞춤
+  if(!(homeList()||Object.keys(SHORT)).includes(name)){const g=Object.keys(HOMES).find(k=>HOMES[k].includes(name));grp=!g?'ALL':g===homeName()?null:g}
   current=name;view='map';
   map.flyToBounds(provLayers.get(name).getBounds(),{padding:[24,24],duration:.8});
   if(then)map.once('moveend',then);
