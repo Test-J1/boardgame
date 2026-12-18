@@ -428,7 +428,17 @@ header{position:static}
 .leaflet-tooltip.dg:before{display:none}
 /* 장소 이름표는 동 이름 위에 */
 .leaflet-tooltip.place{z-index:2}
-.leaflet-bar.home a{width:auto;padding:0 8px;font-size:13px;font-weight:700;line-height:30px;background:var(--bg);color:var(--ink)}
+.leaflet-bar.home{position:relative}
+.leaflet-bar.home>a{width:auto!important;padding:0 8px;font-size:13px;font-weight:700;line-height:30px;background:var(--bg);color:var(--ink);white-space:nowrap}
+#rgMenu{position:absolute;left:calc(100% + 6px);top:0;width:252px;max-height:min(70vh,440px);overscroll-behavior:contain;overflow:auto;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:6px 10px 10px;z-index:1000}
+#rgMenu .rgh{font-size:12px;font-weight:700;opacity:.65;margin:8px 2px 4px}
+#rgMenu .rgg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#rgMenu .rgg.q{grid-template-columns:1fr 1fr;margin-top:4px}
+#rgMenu button{min-height:40px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 4px}
+#rgMenu button:hover,#rgMenu button:focus-visible{border-color:var(--acc)}
+#rgMenu button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#rgMenu button i{font-style:normal;font-size:11px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--acc-soft)}
+#rgMenu button.on i{background:rgba(255,255,255,.3)}
 @media (max-width:760px){
   #app{grid-template-rows:42% 58%}
   #mapSize{display:inline-flex;align-items:center}
@@ -500,8 +510,10 @@ const SHORT={'서울특별시':'서울','부산광역시':'부산','대구광역
 const KOREA=[[33.0,124.6],[38.65,130.95]];
 // 기본 지도: 전국 대신 권역·도 하나를 집처럼 크게 보기
 const HOMES={'경상도':['부산광역시','대구광역시','울산광역시','경상북도','경상남도'],'전라도':['광주광역시','전북특별자치도','전라남도'],'충청도':['대전광역시','세종특별자치시','충청북도','충청남도'],'수도권':['서울특별시','인천광역시','경기도'],'강원도':['강원특별자치도'],'제주도':['제주특별자치도']};
-let homeAll=false; // 기본 지도가 있어도 '전국 보기'를 누르면 잠깐 전국으로
-const homeList=()=>!homeAll&&couple&&HOMES[couple.home]||null;
+let grp=null; // null=기본 지도, 'ALL'=전국, 권역 이름=잠깐 그 권역 보기
+const homeName=()=>couple&&HOMES[couple.home]?couple.home:'';
+const viewGrp=()=>grp==='ALL'?'':grp||homeName();
+const homeList=()=>HOMES[viewGrp()]||null;
 function homeBounds(){const h=homeList();if(!h||!provLayers.size)return KOREA;let b=null;h.forEach(n=>{const l=provLayers.get(n);if(l)b=b?b.extend(l.getBounds()):L.latLngBounds(l.getBounds().getSouthWest(),l.getBounds().getNorthEast())});return b||KOREA}
 const muniKey=(rg,sub)=>rg+'|'+sub;
 function muniCounts(){const c={};visits.forEach(v=>{if(v.sub){const k=muniKey(v.region,v.sub);c[k]=(c[k]||0)+1}});return c}
@@ -864,7 +876,9 @@ function openRegion(name,then){
   if(selected&&selected!=='new'&&visits.get(selected)?.region!==name)selected=null;
   render();
 }
-function showAll(all){homeAll=!!all&&!!(couple&&HOMES[couple.home]);current=null;curSub=null;selected=null;draft=null;view='map';map.flyToBounds(homeBounds(),{duration:.8,padding:[10,10]});render()}
+function showAll(all){grp=all?'ALL':null;goTop()}
+function showGroup(g){grp=g==='ALL'?'ALL':g===homeName()?null:HOMES[g]?g:null;goTop()}
+function goTop(){current=null;curSub=null;selected=null;draft=null;view='map';map.flyToBounds(homeBounds(),{duration:.8,padding:[10,10]});render()}
 
 /* ---------- 오른쪽 패널 ---------- */
 function render(){
@@ -873,14 +887,14 @@ function render(){
   restyle();drawMuni();drawPins();
   const c=counts();
   const crumb=$('crumb');
-  const hn=couple&&HOMES[couple.home]?couple.home:'',top=hn&&!homeAll?hn:'대한민국';
-  crumb.innerHTML=!current?(hn?(homeAll?`<span>대한민국 전체</span><button id="toHome" class="hb">${esc(hn)}로 ›</button>`:`<span>${esc(hn)} 전체</span><button id="allKr" class="hb">전국 보기 ›</button>`):'<span>대한민국 전체</span>')
+  const hn=homeName(),vg=viewGrp(),top=vg||'대한민국';
+  crumb.innerHTML=!current?(vg?`<span>${esc(vg)} 전체</span>${vg!==hn&&hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:''}<button id="allKr" class="hb">전국 보기 ›</button>`:`<span>대한민국 전체</span>${hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:''}`)
     :curSub?`<button id="back">${esc(top)}</button><span>›</span><button id="backR">${esc(current)}</button><span>›</span><span>${esc(curSub)}</span>`
     :`<button id="back">${esc(top)}</button><span>›</span><span>${esc(current)}</span>`;
-  if(current)$('back').onclick=()=>showAll(homeAll);
+  if(current)$('back').onclick=goTop;
   if($('allKr'))$('allKr').onclick=()=>showAll(true);
   if($('toHome'))$('toHome').onclick=()=>showAll(false);
-  const hc=document.querySelector('.leaflet-bar.home a');if(hc){hc.textContent=hn||'전국';hc.title=hc.ariaLabel=(hn||'전국')+' 보기'}
+  syncRgMenu();
   if(curSub)$('backR').onclick=()=>{curSub=null;openRegion(current)};
   const inArea=[...visits.entries()].filter(([,v])=>(!current||v.region===current)&&(!curSub||v.sub===curSub));
   const shown=inArea.filter(([,v])=>match(v));
@@ -1535,7 +1549,25 @@ function renderDday(){
 function setView(v){flush();if(v!=='map'&&selected==='new'){draft=null;selected=null}view=v;render()}
 $('tabMap').onclick=()=>setView('map');$('tabWi').onclick=()=>setView('wish');$('tabCp').onclick=()=>setView('couple');$('tabAl').onclick=()=>setView('album');
 $('mapSize').onclick=()=>{const on=document.body.classList.toggle('mapbig');$('mapSize').textContent=on?'목록 크게':'지도 크게';setTimeout(()=>map.invalidateSize(),60)};
-const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){const d=L.DomUtil.create('div','leaflet-bar home');d.innerHTML='<a href="#" role="button" title="전국 보기" aria-label="전국 보기">전국</a>';L.DomEvent.on(d,'click',e=>{L.DomEvent.stop(e);showAll()});return d}});
+// 지역 고르기: 지도 왼쪽 버튼을 누르면 전국·권역·시도 목록이 열림
+const HomeCtl=L.Control.extend({options:{position:'topleft'},onAdd(){
+  const d=L.DomUtil.create('div','leaflet-bar home');
+  d.innerHTML='<a href="#" role="button" id="rgBtn" aria-haspopup="true" aria-expanded="false" title="지역 고르기"><span id="rgLbl">전국</span> ▾</a><div id="rgMenu" hidden role="menu" aria-label="지역 고르기"></div>';
+  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+  d.querySelector('#rgBtn').addEventListener('click',e=>{e.preventDefault();rgOpen(d.querySelector('#rgMenu').hidden)});
+  d.querySelector('#rgMenu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;rgOpen(false);
+    if(b.dataset.g)showGroup(b.dataset.g);else if(b.dataset.r){selected=null;draft=null;openRegion(b.dataset.r)}});
+  return d}});
+function rgOpen(on){const m=$('rgMenu'),b=$('rgBtn');if(!m)return;m.hidden=!on;b.setAttribute('aria-expanded',on);if(on){drawRgMenu();m.style.top='0px';const mc=$('map').getBoundingClientRect(),bt=b.getBoundingClientRect().top,want=mc.top+8,mh=mc.height-16;const t0=Math.min(0,Math.max(want-bt,mc.bottom-8-bt-Math.min(m.scrollHeight,mh)));m.style.top=t0+'px';m.style.maxHeight=Math.max(160,mh)+'px';(m.querySelector('.on')||m.querySelector('button')).focus()}}
+function drawRgMenu(){
+  const m=$('rgMenu');if(!m)return;const hn=homeName(),vg=viewGrp(),c=counts();
+  const bt=(attr,v,label,on,n)=>`<button type="button" role="menuitem" ${attr}="${esc(v)}" class="${on?'on':''}">${esc(label)}${n?`<i>${n}</i>`:''}</button>`;
+  m.innerHTML=`<div class="rgg q">${hn?bt('data-g',hn,'🏠 '+hn,!current&&vg===hn):''}${bt('data-g','ALL','전국',!current&&!vg)}</div>`
+   +`<div class="rgh">시·도</div><div class="rgg">${Object.entries(SHORT).map(([f,sh])=>bt('data-r',f,sh,current===f,c[f])).join('')}</div>`
+   +`<div class="rgh">권역</div><div class="rgg">${Object.keys(HOMES).filter(g=>g!==hn).map(g=>bt('data-g',g,g,!current&&vg===g)).join('')}</div>`}
+function syncRgMenu(){const l=$('rgLbl');if(!l)return;const t=current?SHORT[current]||current:viewGrp()||'전국';l.textContent=t;$('rgBtn').title=$('rgBtn').ariaLabel='지역 고르기 (지금: '+t+')';if(!$('rgMenu').hidden)drawRgMenu()}
+document.addEventListener('click',e=>{const m=$('rgMenu');if(m&&!m.hidden&&!e.target.closest('.leaflet-bar.home'))rgOpen(false)});
+document.addEventListener('keydown',e=>{const m=$('rgMenu');if(e.key==='Escape'&&m&&!m.hidden){e.stopImmediatePropagation();rgOpen(false);$('rgBtn').focus()}},true);
 map.addControl(new HomeCtl());
 $('dday').onclick=()=>{flush();view=view==='couple'?'map':'couple';selected=selected==='new'?null:selected;render()};
 let cpTimer=null,cpPending=false;
