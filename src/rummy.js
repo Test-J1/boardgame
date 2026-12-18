@@ -212,7 +212,7 @@ function aiMove(s,level){
   const me=s.t,R=s.racks[me];let target=null;
   if(level==='easy')target=easyTarget(s);
   else{
-    const ms=level==='god'?7000:level==='max'?2200:800;
+    const ms=level==='god'?3500:level==='max'?2200:800;
     if(!s.init[me]){const sets=solve([],R,ms,'initial');if(sets)target=[...s.table.map(a=>a.slice()),...assign(sets,[],R)]}
     else{const all=s.table.flat();const sets=solve(all,R,ms,'free');if(sets)target=assign(sets,s.table,R)}
   }

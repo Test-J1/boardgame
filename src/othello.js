@@ -60,8 +60,8 @@ GAMES.push({
   ai(s,level){
     const ms=legal(s.b,s.t);
     if(level==='easy')return ms.slice().sort((a,b)=>W8[b]-W8[a]+(Math.random()-.5)*60)[0];
-    const t0=Date.now(),lim=level==='god'?8000:level==='max'?2500:900,empties=s.b.filter(v=>v<0).length;
-    const exact=empties<=(level==='god'?15:level==='max'?12:9);
+    const t0=Date.now(),lim=level==='god'?4000:level==='max'?2500:900,empties=s.b.filter(v=>v<0).length;
+    const exact=empties<=(level==='god'?14:level==='max'?12:9);
     let best=ms[0];
     for(let d=exact?empties:2;d<=(exact?empties:30);d+=2){
       let bv=-1e9,cur=ms[0];const order=ms.slice().sort((x,y)=>(x===best?-1:y===best?1:W8[y]-W8[x]));

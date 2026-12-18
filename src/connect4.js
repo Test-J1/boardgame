@@ -77,7 +77,7 @@ GAMES.push({
     const b=s.b.slice(),t=s.t,ms=this.moves(s);
     if(level==='easy'&&Math.random()<.35)return ms[Math.random()*ms.length|0];
     for(const col of ms){const i=drop(b,col);b[i]=t;const w=four(b,i,t);b[i]=-1;if(w)return col}
-    const t0=Date.now(),lim=level==='god'?8000:level==='max'?2500:level==='hard'?900:0;
+    const t0=Date.now(),lim=level==='god'?4000:level==='max'?2500:level==='hard'?900:0;
     let best=ms.includes(3)?3:ms[0];
     for(let d=level==='easy'?3:4;d<=42;d++){
       let bv=-1e9,cur=best;

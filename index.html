@@ -156,7 +156,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
         <button data-v="easy" aria-pressed="false">쉬움</button>
         <button data-v="hard" aria-pressed="true">어려움</button>
         <button data-v="max" aria-pressed="false">최강</button>
-        <button data-v="god" aria-pressed="false" title="최강보다 몇 배 더 오래 생각해요">끝판왕</button>
+        <button data-v="god" aria-pressed="false" title="최강보다 조금 더 오래 생각해요(한 수 4초 안팎)">끝판왕</button>
       </div>
     </div>
     <div id="onOpts" style="display:none">
@@ -401,7 +401,7 @@ GAMES.push({
       for(const i of cands(b,t)){const x=i%N,y=i/N|0;const sc=evalPoint(b,x,y,t)*.6+evalPoint(b,x,y,1-t)*.5+Math.random()*900;if(sc>bs){bs=sc;best=i}}
       return best;
     }
-    const K=level==='god'?12:level==='max'?10:8,maxD=level==='god'?10:level==='max'?8:6,deadline=Date.now()+(level==='god'?8000:level==='max'?2500:1000);
+    const K=level==='god'?12:level==='max'?10:8,maxD=level==='god'?10:level==='max'?8:6,deadline=Date.now()+(level==='god'?4000:level==='max'?2500:1000);
     const tops=topMoves(b,t,K);
     for(const [i] of tops){b[i]=t;const w=five(b,i,t);b[i]=-1;if(w)return i}
     let best=tops[0][0];
@@ -635,7 +635,7 @@ GAMES.push(G.rep(s=>s.setup[0]&&s.setup[1]?s.b.map(p=>p||'.').join(',')+s.t:null
     const ms=legal(s);
     if(!ms.length)return -1;
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const v=-search(playB(s.b,m),1-s.t,1,-1e9,-bv)+Math.random()*4;if(v>bv){bv=v;best=m}}return best}
-    return engineJ(s,level==='god'?9000:level==='max'?3000:1000);
+    return engineJ(s,level==='god'?4500:level==='max'?3000:1000);
   }
 }));
 }
@@ -848,7 +848,7 @@ GAMES.push({
   ai(s,level){
     const ms=legal(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m,true);const v=-(ns.t===0?1:-1)*evalS(ns.b)+Math.random()*120;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?9000:level==='max'?3000:1000);
+    return engine(s,level==='god'?4500:level==='max'?3000:1000);
   }
 });
 }
@@ -1018,7 +1018,7 @@ GAMES.push({
     // 몬테카를로: 상위 후보들에 플레이아웃을 나눠 주고 승률이 높은 수
     const top=cand.filter(c=>c[1]>-10).slice(0,N<12?30:N<15?24:18);
     if(!top.length)return -1;
-    const ms=level==='god'?9000:level==='max'?3000:1000,t0=Date.now(),stats=top.map(()=>[0,0]);let total=0;
+    const ms=level==='god'?4500:level==='max'?3000:1000,t0=Date.now(),stats=top.map(()=>[0,0]);let total=0;
     const after=top.map(([i])=>tryPlace(s,i).b);
     while(Date.now()-t0<ms){
       let bi=0,bu=-1;
@@ -1096,8 +1096,8 @@ GAMES.push({
   ai(s,level){
     const ms=legal(s.b,s.t);
     if(level==='easy')return ms.slice().sort((a,b)=>W8[b]-W8[a]+(Math.random()-.5)*60)[0];
-    const t0=Date.now(),lim=level==='god'?8000:level==='max'?2500:900,empties=s.b.filter(v=>v<0).length;
-    const exact=empties<=(level==='god'?15:level==='max'?12:9);
+    const t0=Date.now(),lim=level==='god'?4000:level==='max'?2500:900,empties=s.b.filter(v=>v<0).length;
+    const exact=empties<=(level==='god'?14:level==='max'?12:9);
     let best=ms[0];
     for(let d=exact?empties:2;d<=(exact?empties:30);d+=2){
       let bv=-1e9,cur=ms[0];const order=ms.slice().sort((x,y)=>(x===best?-1:y===best?1:W8[y]-W8[x]));
@@ -1189,7 +1189,7 @@ GAMES.push({
     const b=s.b.slice(),t=s.t,ms=this.moves(s);
     if(level==='easy'&&Math.random()<.35)return ms[Math.random()*ms.length|0];
     for(const col of ms){const i=drop(b,col);b[i]=t;const w=four(b,i,t);b[i]=-1;if(w)return col}
-    const t0=Date.now(),lim=level==='god'?8000:level==='max'?2500:level==='hard'?900:0;
+    const t0=Date.now(),lim=level==='god'?4000:level==='max'?2500:level==='hard'?900:0;
     let best=ms.includes(3)?3:ms[0];
     for(let d=level==='easy'?3:4;d<=42;d++){
       let bv=-1e9,cur=best;
@@ -1312,7 +1312,7 @@ GAMES.push(G.rep(s=>s.b.map(p=>p||'.').join('')+s.t+':'+s.chain,{
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=(s.t===0?1:-1)*evalC(ns.b)+Math.random()*60;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?8000:level==='max'?2500:900);
+    return engine(s,level==='god'?4000:level==='max'?2500:900);
   }
 }));
 }
@@ -1387,7 +1387,7 @@ function aiMove(s,level){
     if(c.safe)return R(c.list);
     let best=[],bv=1e9;for(const m of c.list){const h=handout(e,m);if(h<bv){bv=h;best=[m]}else if(h===bv)best.push(m)}return R(best);
   }
-  const ms=level==='god'?8000:level==='max'?2500:900,deadline=Date.now()+ms,lim=level==='god'?18:level==='max'?14:6;
+  const ms=level==='god'?4000:level==='max'?2500:900,deadline=Date.now()+ms,lim=level==='god'?18:level==='max'?14:6;
   if(c.safe&&c.list.length>lim){
     // 아직 여유가 많을 때: 남이 잡기 쉬운 세 변 상자를 만들지 않는 수 중에서 고름
     return R(c.list);
@@ -1543,7 +1543,7 @@ GAMES.push({
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=evalK(ns,s.t)+(ns.t===s.t?150:0)+Math.random()*220;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?8000:level==='max'?2500:900);
+    return engine(s,level==='god'?4000:level==='max'?2500:900);
   }
 });
 }
@@ -1670,7 +1670,7 @@ GAMES.push(G.rep(s=>s.b.join(',')+'|'+s.hand+'|'+s.t+(s.rm?'r':''),{
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);let v=evalM(ns,s.t)+Math.random()*40;if(ns.rm)v+=60;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?8000:level==='max'?2500:900);
+    return engine(s,level==='god'?4000:level==='max'?2500:900);
   }
 }));
 }
@@ -1889,7 +1889,7 @@ function aiMove(s,level){
   const me=s.t,R=s.racks[me];let target=null;
   if(level==='easy')target=easyTarget(s);
   else{
-    const ms=level==='god'?7000:level==='max'?2200:800;
+    const ms=level==='god'?3500:level==='max'?2200:800;
     if(!s.init[me]){const sets=solve([],R,ms,'initial');if(sets)target=[...s.table.map(a=>a.slice()),...assign(sets,[],R)]}
     else{const all=s.table.flat();const sets=solve(all,R,ms,'free');if(sets)target=assign(sets,s.table,R)}
   }
@@ -2186,7 +2186,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1218a';
+const BUILD='v1218b';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;

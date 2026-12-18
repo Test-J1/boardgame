@@ -120,7 +120,7 @@ GAMES.push(G.rep(s=>s.b.join(',')+'|'+s.hand+'|'+s.t+(s.rm?'r':''),{
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);let v=evalM(ns,s.t)+Math.random()*40;if(ns.rm)v+=60;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?8000:level==='max'?2500:900);
+    return engine(s,level==='god'?4000:level==='max'?2500:900);
   }
 }));
 }

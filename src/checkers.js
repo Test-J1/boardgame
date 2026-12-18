@@ -106,7 +106,7 @@ GAMES.push(G.rep(s=>s.b.map(p=>p||'.').join('')+s.t+':'+s.chain,{
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=(s.t===0?1:-1)*evalC(ns.b)+Math.random()*60;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='god'?8000:level==='max'?2500:900);
+    return engine(s,level==='god'?4000:level==='max'?2500:900);
   }
 }));
 }

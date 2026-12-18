@@ -147,7 +147,7 @@ GAMES.push({
       for(const i of cands(b,t)){const x=i%N,y=i/N|0;const sc=evalPoint(b,x,y,t)*.6+evalPoint(b,x,y,1-t)*.5+Math.random()*900;if(sc>bs){bs=sc;best=i}}
       return best;
     }
-    const K=level==='god'?12:level==='max'?10:8,maxD=level==='god'?10:level==='max'?8:6,deadline=Date.now()+(level==='god'?8000:level==='max'?2500:1000);
+    const K=level==='god'?12:level==='max'?10:8,maxD=level==='god'?10:level==='max'?8:6,deadline=Date.now()+(level==='god'?4000:level==='max'?2500:1000);
     const tops=topMoves(b,t,K);
     for(const [i] of tops){b[i]=t;const w=five(b,i,t);b[i]=-1;if(w)return i}
     let best=tops[0][0];
