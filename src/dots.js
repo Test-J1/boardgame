@@ -68,7 +68,7 @@ function aiMove(s,level){
     if(c.safe)return R(c.list);
     let best=[],bv=1e9;for(const m of c.list){const h=handout(e,m);if(h<bv){bv=h;best=[m]}else if(h===bv)best.push(m)}return R(best);
   }
-  const ms=level==='max'?2500:900,deadline=Date.now()+ms,lim=level==='max'?14:6;
+  const ms=level==='god'?8000:level==='max'?2500:900,deadline=Date.now()+ms,lim=level==='god'?18:level==='max'?14:6;
   if(c.safe&&c.list.length>lim){
     // 아직 여유가 많을 때: 남이 잡기 쉬운 세 변 상자를 만들지 않는 수 중에서 고름
     return R(c.list);

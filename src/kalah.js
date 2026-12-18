@@ -93,7 +93,7 @@ GAMES.push({
   ai(s,level){
     const ms=gen(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m);const v=evalK(ns,s.t)+(ns.t===s.t?150:0)+Math.random()*220;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='max'?2500:900);
+    return engine(s,level==='god'?8000:level==='max'?2500:900);
   }
 });
 }

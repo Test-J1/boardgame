@@ -215,7 +215,7 @@ GAMES.push(G.rep(s=>s.setup[0]&&s.setup[1]?s.b.map(p=>p||'.').join(',')+s.t:null
     const ms=legal(s);
     if(!ms.length)return -1;
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const v=-search(playB(s.b,m),1-s.t,1,-1e9,-bv)+Math.random()*4;if(v>bv){bv=v;best=m}}return best}
-    return engineJ(s,level==='max'?3000:1000);
+    return engineJ(s,level==='god'?9000:level==='max'?3000:1000);
   }
 }));
 }

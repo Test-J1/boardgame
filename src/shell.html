@@ -46,7 +46,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;curso
 .score small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 label.l{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.25);border-radius:10px;padding:4px;margin-bottom:14px;gap:4px}
-.seg.three{grid-template-columns:1fr 1fr 1fr}
+.seg.three{grid-template-columns:1fr 1fr 1fr}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding-left:2px;padding-right:2px}
 .seg button{background:none;color:var(--ink);border:0;border-radius:8px;min-height:40px;font:inherit;font-size:15px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--wood);color:#2a1c0a;font-weight:700}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
@@ -152,10 +152,11 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
         <button data-v="1" aria-pressed="false" id="side1"></button>
       </div>
       <label class="l">난이도</label>
-      <div class="seg three" id="lvSeg">
+      <div class="seg four" id="lvSeg">
         <button data-v="easy" aria-pressed="false">쉬움</button>
         <button data-v="hard" aria-pressed="true">어려움</button>
         <button data-v="max" aria-pressed="false">최강</button>
+        <button data-v="god" aria-pressed="false" title="최강보다 몇 배 더 오래 생각해요">끝판왕</button>
       </div>
     </div>
     <div id="onOpts" style="display:none">

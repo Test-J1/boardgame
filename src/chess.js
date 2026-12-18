@@ -206,7 +206,7 @@ GAMES.push({
   ai(s,level){
     const ms=legal(s);
     if(level==='easy'){let best=ms[0],bv=-1e9;for(const m of G.shuffle(ms.slice())){const ns=play(s,m,true);const v=-(ns.t===0?1:-1)*evalS(ns.b)+Math.random()*120;if(v>bv){bv=v;best=m}}return best}
-    return engine(s,level==='max'?3000:1000);
+    return engine(s,level==='god'?9000:level==='max'?3000:1000);
   }
 });
 }
