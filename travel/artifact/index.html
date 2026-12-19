@@ -890,7 +890,7 @@ function render(){
   const c=counts();
   const crumb=$('crumb');
   const hn=homeName(),vg=viewGrp(),top=vg||'대한민국';
-  crumb.innerHTML=!current?(vg?`<span>${esc(vg)} 전체</span>${vg!==hn&&hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:''}<button id="allKr" class="hb">전국 보기 ›</button>`:`<span>대한민국 전체</span>${hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:''}`)
+  crumb.innerHTML=!current?(vg?`<span>${esc(vg)} 전체</span>${vg!==hn&&hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:`<button id="allKr" class="hb">전국 보기 ›</button>`}`:`<span>대한민국 전체</span>${hn?`<button id="toHome" class="hb">${esc(hn)}로 ›</button>`:''}`)
     :curSub?`<button id="back">${esc(top)}</button><span>›</span><button id="backR">${esc(current)}</button><span>›</span><span>${esc(curSub)}</span>`
     :`<button id="back">${esc(top)}</button><span>›</span><span>${esc(current)}</span>`;
   if(current)$('back').onclick=goTop;
@@ -989,7 +989,7 @@ function progressHtml(){
   const h=homeList(),mp=muniProgress(h||Object.keys(SHORT)),pc=mp.total?Math.round(mp.done/mp.total*100):0;
   const rows=(h?mp.rows:mp.rows.filter(r=>r.done).sort((a,b)=>b.done/b.total-a.done/a.total));
   const opt=['',...Object.keys(HOMES)].map(k=>`<option value="${k}"${(couple.home||'')===k?' selected':''}>${k||'전국'}</option>`).join('');
-  return `<div class="prog"><div class="pt"><b>${h?esc(couple.home):'전국'} 색칠하기</b><span><b>${mp.done}</b> / ${mp.total} 시·군·구 · ${pc}%</span></div>
+  return `<div class="prog"><div class="pt"><b>${h?esc(viewGrp()):'전국'} 색칠하기</b><span><b>${mp.done}</b> / ${mp.total} 시·군·구 · ${pc}%</span></div>
     <div class="pbar"><i style="width:${pc}%"></i></div>
     ${rows.length?`<div class="prs">${rows.map(r=>`<button class="pr" data-pr="${esc(r.rg)}"><span>${esc(SHORT[r.rg]||r.rg)}</span><i><u style="width:${r.total?Math.round(r.done/r.total*100):0}%"></u></i><b>${r.done}/${r.total}</b></button>`).join('')}</div>`:'<div class="pe">다녀온 곳을 남기면 시·군·구가 하나씩 칠해져요</div>'}
     <label class="hs">기본 지도<select id="homeSel"${readOnly?' disabled':''}>${opt}</select></label></div>`;
