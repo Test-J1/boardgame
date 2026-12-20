@@ -1182,7 +1182,13 @@ JSON 객체 하나만 답하세요: {"kind":"공원·카페·맛집·숙소·관
     if(selected===id&&$('pinfoBox')){const now=visits.get(id);$('pinfoBox').innerHTML=infoCard(now,false);$('pinfoBox').dataset.k=JSON.stringify(now.info||null)+now.name;bindInfo();if(err&&$('infoMsg'))$('infoMsg').textContent=err}
   };
 }
-function showSaved(t){const s=$('saved');if(!s)return;s.textContent=t?'저장됨 '+new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}
+// 저장 시각을 '방금 · 5분 전 · 3시간 전 · 어제 · 12월 3일 · 2024년 5월 3일'처럼 읽기 쉽게, 정확한 시각은 길게 누르거나 마우스를 올리면 보임
+function savedAgo(t){const d=new Date(t),now=new Date(),m=Math.round((now-d)/6e4);if(m<1)return '방금';if(m<60)return m+'분 전';
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),dd=Math.round((day(now)-day(d))/864e5);
+  if(dd===0)return Math.floor(m/60)+'시간 전';if(dd===1)return '어제';
+  return (d.getFullYear()===now.getFullYear()?'':d.getFullYear()+'년 ')+(d.getMonth()+1)+'월 '+d.getDate()+'일'}
+function showSaved(t){const s=$('saved');if(!s)return;s.dataset.t=t||'';s.textContent=t?'저장됨 · '+savedAgo(t):'';s.title=t?new Date(t).toLocaleString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}):''}
+setInterval(()=>{const s=$('saved');if(s&&s.dataset.t&&s.textContent.startsWith('저장됨'))s.textContent='저장됨 · '+savedAgo(+s.dataset.t)},60000);
 
 /* ---------- 저장 ---------- */
 let pending=null,timer=null,writing=Promise.resolve();
