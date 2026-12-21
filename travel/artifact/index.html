@@ -1034,7 +1034,9 @@ $('fy').addEventListener('change',()=>{fy=$('fy').value;render()});
 function select(id){
   const v=visits.get(id);if(!v)return;
   selected=id;draft=null;view='map';
-  const go=()=>map.flyTo([v.lat,v.lng],Math.max(map.getZoom(),13),{duration:.6});
+  // 이름표가 핀 오른쪽에 붙으니, 좁은 화면에서도 잘리지 않게 핀을 가운데보다 조금 왼쪽에 둠
+  const go=()=>{const z=Math.max(map.getZoom(),13),w=map.getSize().x,lw=String(v.name).length*14+70,dx=Math.max(0,Math.min(lw/2,w/2-40));
+    map.flyTo(map.unproject(map.project([v.lat,v.lng],z).add([dx,0]),z),z,{duration:.6})};
   if(current!==v.region)openRegion(v.region,go);else{render();go()}
 }
 
