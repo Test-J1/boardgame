@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),box=$('box');
 let game=GAMES[0],hist=[],st=null,legalNow=[],sel=-1,hover=-1,thinking=false,aiTimer=0;
-let mode='ai',human=0,level='hard',scores={};
+let mode='ai',human=0,level='hard',scores={},soloHuman=null;
 let guestScores={};
 try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)guestScores=s.scores}catch(e){}
 // ---- 간단 로그인: 이 기기에 이름(과 선택 비밀번호)별로 점수 저장 ----
@@ -15,6 +15,7 @@ const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode=
 const sc=()=>scores[game.id]||(scores[game.id]=[0,0]);
 // 컴퓨터와 할 때는 색이 아니라 사람 기준(나·컴퓨터)으로 셈
 const aiSc=()=>scores[game.id+':ai']||(scores[game.id+':ai']=[0,0]);
+const ptsOf=e=>e&&e.pts>0?e.pts:1;
 const bump=(w,d)=>{const a=mode==='ai'?aiSc():sc(),i=mode==='ai'?(w===human?0:1):w;a[i]=Math.max(0,a[i]+d);save()};
 
 let W=0,H=0;
@@ -42,7 +43,7 @@ function draw(){
 
 function afterMove(local){
   const e=game.end(st);
-  if(e&&local&&e.w>=0&&mode!=='online')bump(e.w,1);
+  if(e&&local&&e.w>=0&&mode!=='online')bump(e.w,ptsOf(e));
   refresh();maybeAI();
 }
 function doMove(m){
@@ -71,12 +72,13 @@ function maybeAI(){
   thinking=true;sel=-1;ui();draw();
   const id=++aiSeq;aiReq={id,gid:game.id,len:hist.length};
   clearTimeout(aiTimer);
+  const delay=game.aiDelay||120;
   aiTimer=setTimeout(()=>{
     if(!aiReq||aiReq.id!==id)return;
     if(worker){try{worker.postMessage({id,gid:game.id,hist:hist.slice(),level});return}catch(e){worker=null}}
     let m=null;try{m=game.ai(st,level)}catch(e){}
     onAI(id,m);
-  },120);
+  },delay);
 }
 function cancelAI(){aiReq=null;thinking=false;clearTimeout(aiTimer)}
 
@@ -87,7 +89,8 @@ function reset(){
 }
 function undo(){
   if(mode==='online'||thinking||!hist.length)return;
-  const e=game.end(st);if(e&&e.w>=0)bump(e.w,-1);
+  if(game.noUndo)return;
+  const e=game.end(st);if(e&&e.w>=0)bump(e.w,-ptsOf(e));
   if(mode==='ai'){
     let s=replay(hist);
     do{hist.pop();s=replay(hist)}while(hist.length&&game.turn(s)!==human);
@@ -160,7 +163,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1218b';
+const BUILD='v1221a';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -253,7 +256,7 @@ const prefix=(a,b)=>a.every((v,i)=>b[i]===v);
 function send(){if(net&&net.st)Promise.resolve(net.nr.emit('state',net.st)).catch(e=>{if(e&&e.code==='not_permitted')netMsg('수를 보낼 권한이 없어요. 공유 메뉴에서 참여자 이상으로 초대받아야 해요.')})}
 function scoreNet(){
   const e=game.end(st);
-  if(e&&e.w>=0&&!net.scored.has(net.st.g)){net.scored.add(net.st.g);const mc=myColor();if(mc>=0)net.score[mc===e.w?'me':'op']++}
+  if(e&&e.w>=0&&!net.scored.has(net.st.g)){net.scored.add(net.st.g);const mc=myColor();if(mc>=0)net.score[mc===e.w?'me':'op']+=ptsOf(e)}
 }
 function applyNet(){hist=net.st.m.slice();st=replay(hist);scoreNet();refresh()}
 function fixSeats(){
@@ -333,7 +336,8 @@ function ui(){
   if(!st)return;
   const on=mode==='online',t=game.turn(st),N=game.names,mc=myColor(),e=game.end(st);
   chip($('tChip'),e&&e.w>=0?e.w:t);
-  const who=i=>mode==='ai'?(i===human?'나':'컴퓨터'):on&&mc>=0?(i===mc?'나':'상대'):N[i];
+  const CPU=game.cpuName||'컴퓨터';
+  const who=i=>mode==='ai'?(i===human?'나':CPU):on&&mc>=0?(i===mc?'나':'상대'):N[i];
   let tt,msg,win=false;
   if(on&&(!net||!net.st)){tt='온라인 대전';msg=net?'방장에게 연결하는 중…':'방을 만들거나 코드로 입장하세요.'}
   else if(e){
@@ -341,23 +345,26 @@ function ui(){
     else{tt=(mode==='pvp'||(on&&mc<0)?N[e.w]:who(e.w))+' 승리!';win=true;
       msg=e.why+'. '+(mode==='ai'?(e.w===human?'축하합니다!':'다시 도전해 보세요.'):on&&mc>=0?(e.w===mc?'축하합니다!':'새 게임으로 다시 붙어 보세요.'):'')}
   }else{
-    tt=N[t]+' 차례'+(mode==='ai'||(on&&mc>=0)?' · '+who(t):'');
-    msg=thinking?'컴퓨터가 생각하는 중…':(st.n!==undefined?st.n:hist.length)?(st.n!==undefined?st.n:hist.length)+'수째':(game.startHint?game.startHint(st):'첫 수를 두세요.');
+    tt=game.turnLabel?game.turnLabel(st,t,mc):N[t]+' 차례'+(mode==='ai'||(on&&mc>=0)?' · '+who(t):'');
+    const nn=st.n!==undefined?st.n:hist.length;
+    msg=thinking?(game.solo?'':CPU+(game.cpuName?'가 카드를 펼치는 중…':'가 생각하는 중…')):nn?(game.noCount?'':nn+'수째'):(game.startHint?game.startHint(st):'첫 수를 두세요.');
     if(on){
       if(mc<0)msg='관전 중이에요.';
       else if(!net.st.w||!present(net.st[mc===0?'w':'b']))msg='상대를 기다리는 중…';
       else if(t!==mc)msg='상대가 두는 중…';
       else msg='내 차례예요.';
     }
-    const n=game.note?game.note(st):'';if(n)msg=n+' · '+msg;
+    const n=game.note?game.note(st):'';if(n)msg=msg?n+' · '+msg:n;
   }
   if(e&&game.note){const n=game.note(st);if(n&&!e.why.includes(n.split(' · ')[0]))msg=n+' · '+msg}
   $('tText').textContent=tt;$('msg').textContent=msg;$('msg').className='msg'+(win?' win':'');
   if(on&&net&&mc>=0){chip($('c0'),mc);chip($('c1'),1-mc);$('n0').textContent='나';$('n1').textContent='상대';$('s0').textContent=net.score.me;$('s1').textContent=net.score.op}
-  else if(mode==='ai'){chip($('c0'),human);chip($('c1'),1-human);$('n0').textContent='나';$('n1').textContent='컴퓨터';$('s0').textContent=aiSc()[0];$('s1').textContent=aiSc()[1]}
+  else if(mode==='ai'){chip($('c0'),human);chip($('c1'),1-human);$('n0').textContent='나';$('n1').textContent=CPU;$('s0').textContent=aiSc()[0];$('s1').textContent=aiSc()[1]}
   else{chip($('c0'),0);chip($('c1'),1);$('n0').textContent=N[0];$('n1').textContent=N[1];
     $('s0').textContent=on?'–':sc()[0];$('s1').textContent=on?'–':sc()[1]}
-  $('undo').style.display=on?'none':'';$('reset').style.gridColumn=on?'1 / -1':'';
+  const noU=on||game.noUndo;$('undo').style.display=noU?'none':'';$('reset').style.gridColumn=noU?'1 / -1':'';
+  document.body.classList.toggle('solo',!!game.solo);
+  for(const b of $('modeSeg').children)b.disabled=!!game.solo&&b.dataset.v!=='ai';
   $('reset').disabled=on&&mc<0;
   $('undo').disabled=thinking||!hist.length||(mode==='ai'&&!replayHasHuman());
   $('aiOpts').style.display=mode==='ai'?'':'none';
@@ -365,9 +372,12 @@ function ui(){
   $('lobby').style.display=on&&!net?'':'none';$('inRoom').style.display=on&&net?'':'none';
   $('side0').textContent=N[0]+' (먼저)';$('side1').textContent=N[1]+' (나중)';
   // 게임별 추가 버튼
-  $('extra').textContent='';$('extraBelow').textContent='';const exl=(typeof game.extra==='function'?game.extra(st):game.extra)||[];document.body.classList.toggle('hasBelow',exl.length>0);
+  $('extra').textContent='';$('extraBelow').textContent='';const nxt=!!(e&&game.next&&!(on&&mc<0));const exl=(nxt?game.next(st):(typeof game.extra==='function'?game.extra(st):game.extra))||[];document.body.classList.toggle('hasBelow',exl.length>0);
   const ex=$('extraBelow');
-  for(const x of exl){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
+  for(const x of exl){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;
+    if(nxt){b.onclick=()=>{reset();if(canMove()&&legalNow.includes(x.move))doMove(x.move)}}
+    else{b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)}}
+    ex.appendChild(b)}
   if(on&&net){
     $('codeOut').textContent=net.code.toUpperCase();
     const w=$('who');w.textContent='';
@@ -387,6 +397,8 @@ function selectGame(id){
   const g=GAMES.find(x=>x.id===id)||GAMES[0];
   if(net)leaveRoom(true);
   cancelAI();hidePromo();
+  if(g.solo){if(mode!=='ai'){mode='ai';if(typeof lobbyStop==='function')lobbyStop()}if(soloHuman===null){soloHuman=human;human=0}}
+  else if(soloHuman!==null){human=soloHuman;soloHuman=null}
   game=g;hover=-1;
   for(const a of $('tabs').children)a.setAttribute('aria-current',a.dataset.id===g.id?'page':'false');
   $('blurb').textContent=g.blurb;

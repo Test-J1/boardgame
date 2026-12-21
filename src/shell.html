@@ -22,7 +22,7 @@ LAYOUT: 위에 게임 탭 한 줄, 판이 주인공, 옆(좁으면 아래)에 �
 body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 30% 20%,var(--felt2),var(--bg) 70%);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
 header{max-width:1180px;margin:0 auto;padding:clamp(14px,2.4vw,28px) max(4vw,12px) 0;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 h1{font:400 clamp(30px,4.4vw,42px)/1.05 "Do Hyeon",sans-serif;margin:0}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;background:rgba(0,0,0,.22);border-radius:12px;scrollbar-width:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;padding:4px;background:rgba(0,0,0,.22);border-radius:12px;scrollbar-width:none}
 .tabs a{flex:none;color:var(--ink);text-decoration:none;font:400 18px/1 "Do Hyeon",sans-serif;padding:11px 15px;border-radius:9px;min-height:40px}
 .tabs a[aria-current=page]{background:var(--wood);color:#2a1c0a}
 .tabs a:focus-visible{outline:3px solid #ffd27a}
@@ -46,7 +46,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;curso
 .score small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 label.l{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.25);border-radius:10px;padding:4px;margin-bottom:14px;gap:4px}
-.seg.three{grid-template-columns:1fr 1fr 1fr}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding-left:2px;padding-right:2px}
+.seg.three{grid-template-columns:1fr 1fr 1fr}.solo #aiOpts{display:none!important}.seg button:disabled{opacity:.35;cursor:not-allowed}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding-left:2px;padding-right:2px}
 .seg button{background:none;color:var(--ink);border:0;border-radius:8px;min-height:40px;font:inherit;font-size:15px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--wood);color:#2a1c0a;font-weight:700}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
