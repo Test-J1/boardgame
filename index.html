@@ -67,6 +67,25 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .mebtn:hover{background:rgba(0,0,0,.35)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(5,15,12,.72);display:grid;place-items:center;padding:16px}
 .modal[hidden]{display:none}
+.chartbtn{width:100%;margin:12px 0 0}
+.modal .card.wide{width:min(560px,100%)}
+.jok{list-style:none;margin:0;padding:0;counter-reset:j}
+.jok li{display:grid;grid-template-columns:28px 108px 1fr;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;counter-increment:j}
+.jok li:nth-child(odd){background:rgba(255,255,255,.04)}
+.jok li::before{content:counter(j);font:400 15px "Do Hyeon",sans-serif;color:var(--mute);text-align:center}
+.jok li.me{background:rgba(255,211,106,.18);box-shadow:inset 0 0 0 2px #ffd36a}
+.jok b{font:400 18px "Do Hyeon",sans-serif}
+.jok .ex{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13.5px;color:var(--mute)}
+.jok .ex i{font-style:normal}
+.hw{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:26px;height:38px;border-radius:4px;background:linear-gradient(#8e2a3a,#4a1220);border:2px solid #fbf6ea;color:#fff7e0;font:400 15px/1 "Do Hyeon",sans-serif;position:relative}
+.hw small{font-size:9px;line-height:1;margin-top:2px;color:#ffd36a}
+.hw.g small{color:#ff8a72}
+.tc{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:36px;padding:0 3px;border-radius:4px;background:#fdfcf7;color:#1d1d22;font:400 15px/1 "Do Hyeon",sans-serif}
+.tc.r{color:#c62828}
+.jsp{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.2)}
+.jsp h3{margin:0 0 6px;font:400 17px "Do Hyeon",sans-serif}
+.jsp p{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+@media(max-width:600px){.jok li{grid-template-columns:22px 86px 1fr;gap:6px;padding:6px}.jok b{font-size:16px}}
 .modal .card{width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#1c3d34;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .modal h2{margin:0 0 6px;font:400 28px/1.2 "Do Hyeon",sans-serif}
 .lmute{color:var(--mute);font-size:14px;margin:0 0 14px}
@@ -112,6 +131,15 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
   <nav class="tabs" id="tabs" aria-label="게임 고르기"></nav>
   <button class="mebtn" id="meBtn" type="button"></button>
 </header>
+<div class="modal" id="chart" hidden>
+  <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="chartT">
+    <h2 id="chartT">족보</h2>
+    <p class="lmute" id="chartNote"></p>
+    <ol class="jok" id="chartList"></ol>
+    <div id="chartSp"></div>
+    <button class="btn main" id="chartClose" type="button" style="width:100%;margin-top:12px">닫기</button>
+  </div>
+</div>
 <div class="modal" id="login" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="loginT">
     <h2 id="loginT">누구세요?</h2>
@@ -191,6 +219,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
       <button class="btn main" id="reset">새 게임</button>
     </div>
     <div id="extra"></div>
+    <button class="btn chartbtn" id="chartBtn" type="button" style="display:none">📜 족보 보기</button>
     <details class="rules">
       <summary>규칙</summary>
       <ul id="rules"></ul>
@@ -2304,6 +2333,28 @@ GAMES.push({
   id:'seotda',name:'섯다',blurb:'화투 두 장으로 족보를 겨루는 섯다. 베팅으로 상대를 접게 만들 수도 있어요. 칩은 놀이용 점수예요.',
   rules:['화투 1~10월 20장을 씁니다. 둘 다 기본 칩(걸 칩에서 고름)을 내고 두 장씩 받습니다. 선이 먼저 베팅합니다.','베팅: 체크(걸지 않고 넘김), 하프(판돈 절반만큼 올림), 따당(상대가 올린 만큼 두 배로), 콜(받기), 다이(포기). 올리기는 한 판에 4번까지입니다.','족보(높은 순): 38광땡 > 13·18광땡 > 장땡(10땡)~1땡 > 알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6) > 갑오(9끗)~1끗 > 망통(0끗).','암행어사(4·7 열끗)는 13·18광땡을 잡고, 땡잡이(3광·7 열끗)는 1~9땡을 잡습니다. 그 밖에는 각각 1끗, 망통입니다.','구사(4·9)는 상대가 알리 이하면, 멍텅구리구사(4·9 열끗)는 상대가 9땡 이하면 재경기(비김)입니다.','이기면 상대가 낸 칩을 가져옵니다. 점수판에는 딴 칩이 쌓입니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:700,
+  chart:{title:'섯다 족보',note:'위에서부터 높은 순서예요. 노란 줄이 지금 내 패예요.',
+    rows:[
+      {n:'38광땡',ex:['h3g','+','h8g'],d:'가장 높음',names:['38광땡']},
+      {n:'18·13광땡',ex:['h1g','+','h8g','·','h1g','+','h3g'],d:'둘은 같은 급',names:['18광땡','13광땡']},
+      {n:'장땡',ex:['h10','+','h10'],d:'10 두 장',names:['장땡']},
+      {n:'9땡 ~ 1땡',ex:['h9','+','h9','…','h1','+','h1'],d:'같은 월 두 장, 숫자 클수록 높음',names:['9땡','8땡','7땡','6땡','5땡','4땡','3땡','2땡','1땡']},
+      {n:'알리',ex:['h1','+','h2'],names:['알리']},
+      {n:'독사',ex:['h1','+','h4'],names:['독사']},
+      {n:'구삥',ex:['h1','+','h9'],names:['구삥']},
+      {n:'장삥',ex:['h1','+','h10'],names:['장삥']},
+      {n:'장사',ex:['h4','+','h10'],names:['장사']},
+      {n:'세륙',ex:['h4','+','h6'],names:['세륙']},
+      {n:'갑오 (9끗)',ex:['h2','+','h7','·','h4','+','h5'],d:'두 장 합의 끝자리 9',names:['갑오']},
+      {n:'8끗 ~ 1끗',ex:['h3','+','h5','…','h2','+','h9'],d:'합의 끝자리 숫자가 클수록 높음',names:['8끗','7끗','6끗','5끗','4끗','3끗','2끗','1끗']},
+      {n:'망통 (0끗)',ex:['h2','+','h8','·','h3','+','h7'],d:'합의 끝자리 0, 가장 낮음',names:['망통']}],
+    spTitle:'특수 패',
+    special:[
+      {n:'암행어사',ex:['h4y','+','h7y'],d:'18·13광땡을 잡아요. 그 밖에는 1끗',names:['암행어사']},
+      {n:'땡잡이',ex:['h3g','+','h7y'],d:'9땡~1땡을 잡아요(장땡은 못 잡음). 그 밖에는 망통',names:['땡잡이']},
+      {n:'구사',ex:['h4','+','h9'],d:'상대가 알리 이하면 재경기. 그 밖에는 3끗',names:['구사']},
+      {n:'멍텅구리구사',ex:['h4y','+','h9y'],d:'상대가 9땡 이하면 재경기. 그 밖에는 3끗',names:['멍텅구리구사']}]},
+  myHand:(s,me)=>s.dealt?jokbo(...s.h[me]).n:'',
   init:()=>({dealt:false,ante:10,h:[[],[]],t:0,put:[0,0],act:[0,0],raises:0,checked:false,fold:-1,done:false,n:0,last:0}),
   turn:s=>s.t,moves:sdMoves,play:sdPlay,
   end(s){if(!s.done)return null;const o=sdOutcome(s),N=['선','후'];
@@ -2544,6 +2595,21 @@ GAMES.push({
   id:'holdem',name:'홀덤',blurb:'리밋 텍사스 홀덤 1:1. 내 카드 2장과 공용 카드 5장으로 가장 좋은 패를 만듭니다. 칩 지갑과 이어져 있어요.',
   rules:['국제 표준 리밋 텍사스 홀덤(헤즈업)입니다. 선(딜러)이 스몰 블라인드, 후가 빅 블라인드를 냅니다. 빅 블라인드는 걸 칩만큼, 스몰은 그 절반.','각자 카드 2장을 받고, 프리플롭 → 플롭(공용 3장) → 턴(1장) → 리버(1장) 순서로 베팅합니다. 프리플롭은 선이, 그 뒤로는 후가 먼저 합니다.','리밋 방식: 체크·콜, 레이즈, 폴드(포기). 레이즈 금액은 정해져 있어요(프리플롭·플롭은 빅 블라인드만큼, 턴·리버는 두 배). 한 단계에 베팅·레이즈는 4번까지.','패 순위: 스트레이트 플러시 > 포카드 > 풀하우스 > 플러시 > 스트레이트 > 트리플 > 투 페어 > 원 페어 > 하이카드. 7장 중 가장 좋은 5장으로 겨룹니다.','이기면 상대가 낸 칩을 가져옵니다. 컴퓨터는 내 카드를 보지 않고 확률로 판단합니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:650,
+  chart:{title:'홀덤 족보',note:'위에서부터 높은 순서예요. 내 카드 2장 + 공용 카드 5장 중 가장 좋은 5장으로 겨뤄요. 노란 줄이 지금 내 패예요.',
+    rows:[
+      {n:'스트레이트 플러시',ex:['t10♠','tJ♠','tQ♠','tK♠','tA♠'],d:'같은 무늬 연속 5장 (A부터면 로열 플러시)',names:['스트레이트 플러시']},
+      {n:'포카드',ex:['t9♠','t9♥','t9♦','t9♣','tK♠'],d:'같은 숫자 4장',names:['포카드']},
+      {n:'풀하우스',ex:['tQ♠','tQ♥','tQ♦','t5♣','t5♠'],d:'트리플 + 원 페어',names:['풀하우스']},
+      {n:'플러시',ex:['t2♥','t6♥','t9♥','tJ♥','tK♥'],d:'같은 무늬 5장',names:['플러시']},
+      {n:'스트레이트',ex:['t5♣','t6♦','t7♠','t8♥','t9♣'],d:'숫자 연속 5장 (A-2-3-4-5도 됨)',names:['스트레이트']},
+      {n:'트리플',ex:['t7♠','t7♥','t7♦','tK♣','t2♠'],d:'같은 숫자 3장',names:['트리플']},
+      {n:'투 페어',ex:['tJ♠','tJ♥','t4♦','t4♣','tA♠'],d:'페어 두 개',names:['투 페어']},
+      {n:'원 페어',ex:['t10♠','t10♥','tK♦','t6♣','t3♠'],d:'같은 숫자 2장',names:['원 페어']},
+      {n:'하이카드',ex:['tA♠','tJ♦','t8♥','t6♣','t2♠'],d:'아무것도 없으면 높은 카드로',names:['하이카드']}],
+    special:[{n:'같은 족보끼리',ex:[],d:'더 높은 숫자가 이겨요(A가 가장 높음). 그래도 같으면 남은 카드(키커)를 비교하고, 완전히 같으면 판돈을 나눠요.'}],spTitle:'비길 때'},
+  myHand(s,me){if(!s.dealt)return '';const cs=[...s.hole[me],...shownBoard(s)];
+    if(cs.length>=5){let best=0;const n=cs.length;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)for(let d=c+1;d<n;d++)for(let e=d+1;e<n;e++){const v=eval5([cs[a],cs[b],cs[c],cs[d],cs[e]]);if(v>best)best=v}return HCAT[catOf(best)]}
+    return pr(cs[0])===pr(cs[1])?'원 페어':'하이카드'},
   init:()=>({dealt:false,bb:10,hole:[[],[]],board:[],put:[0,0],t:0,street:0,acted:[false,false],act:[0,0],raises:0,fold:-1,done:false,n:0}),
   turn:s=>s.t,moves:hdMoves,play:hdPlay,
   end(s){if(!s.done)return null;const N=['선','후'];
@@ -2648,6 +2714,15 @@ GAMES.push({
   id:'onecard',name:'원카드',blurb:'같은 무늬나 같은 숫자를 내며 손패를 먼저 다 털면 이기는 카드 놀이. 공격 카드와 조커가 있어요.',
   rules:['트럼프 52장과 조커 2장을 씁니다. 7장씩 받고, 바닥 카드와 무늬나 숫자가 같은 카드를 냅니다. 낼 카드가 없으면 한 장 가져옵니다.','공격: 2는 2장, A는 3장, ♠A는 5장, 흑백 조커는 5장, 컬러 조커는 7장. 공격을 받으면 공격 카드(무늬·숫자가 맞거나 조커)로 막아 넘기거나, 쌓인 장수만큼 가져옵니다.','J·Q·K를 내면 한 번 더 냅니다(둘이 할 때 건너뛰기·방향 바꾸기와 같음). 7을 내면 다음 무늬를 정합니다. 조커 다음에는 아무 카드나 낼 수 있습니다.','손패를 먼저 다 털면 승리, 손패가 20장 이상이 되면 파산으로 집니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:600,
+  chart:{title:'원카드 카드 효과',btn:'카드 효과 보기',note:'공격 카드는 위로 갈수록 세요. 공격을 받으면 공격 카드로 막아 넘기거나, 쌓인 장수만큼 가져와요.',
+    rows:[
+      {n:'컬러 조커',ex:['t★'],d:'7장 공격 · 아무 데나 낼 수 있음',names:[]},
+      {n:'흑백 조커',ex:['t★'],d:'5장 공격 · 아무 데나 낼 수 있음',names:[]},
+      {n:'♠A',ex:['tA♠'],d:'5장 공격',names:[]},
+      {n:'A',ex:['tA♥','tA♦','tA♣'],d:'3장 공격',names:[]},
+      {n:'2',ex:['t2♠','t2♥'],d:'2장 공격',names:[]},
+      {n:'J · Q · K',ex:['tJ♠','tQ♥','tK♦'],d:'한 번 더 내기 (둘이 할 때)',names:[]},
+      {n:'7',ex:['t7♣'],d:'다음 무늬를 내가 정함',names:[]}]},
   init:()=>({dealt:false,hands:[[],[]],deck:[],pile:[],top:-1,suit:0,pen:0,anyNext:false,t:0,done:false,win:-1,bust:-1,n:0,last:0}),
   turn:s=>s.t,moves:ocMoves,play:ocPlay,
   end(s){if(!s.done)return null;const N=['선','후'];if(s.bust>=0)return {w:1-s.bust,why:N[s.bust]+' 손패 20장, 파산'};return {w:s.win,why:'손패를 다 털었어요'}},
@@ -2886,7 +2961,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1221b';
+const BUILD='v1221c';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -3091,6 +3166,7 @@ function ui(){
   $('reset').disabled=(on&&mc<0)||(usesW()&&cmt>0&&!e);$('reset').title=$('reset').disabled&&!on?'칩을 건 판이 끝나면 새로 시작할 수 있어요':'';
   $('undo').disabled=thinking||!hist.length||(mode==='ai'&&!replayHasHuman());
   $('aiOpts').style.display=mode==='ai'?'':'none';
+  $('chartBtn').style.display=game.chart?'':'none';$('chartBtn').textContent=game.chart?'📜 '+(game.chart.btn||'족보 보기'):'';
   const hasBet=!!game.exposure;$('betOpts').style.display=hasBet?'':'none';
   if(hasBet){for(const b of $('betSeg').children){b.setAttribute('aria-pressed',+b.dataset.v===betTier)}
     $('walletShow').textContent=fmt(getW())+'칩'+(cmt?' (걸린 칩 '+fmt(cmt)+')':'');
@@ -3267,6 +3343,31 @@ $('reqNo').addEventListener('click',()=>lbAnswer(false));
 $('outCancel').addEventListener('click',()=>{if(!LB||!LB.pout)return;const o=LB.pout;clearTimeout(o.timer);LB.pout=null;LB.bus.pub({k:'cancel',id:LB.id,to:o.to,rid:o.rid});$('outBox').style.display='none';lbRender()});
 $('nickBtn').addEventListener('click',()=>openLogin());
 $('meBtn').addEventListener('click',()=>openLogin());
+// ---- 족보 보기 ----
+function chip2(tok){const sp=document.createElement('span');
+  if(tok[0]==='h'){const m=parseInt(tok.slice(1)),k=tok.slice(-1);sp.className='hw'+(k==='g'?' g':'');sp.textContent=m;const sm=document.createElement('small');sm.textContent=k==='g'?'光':k==='y'?'열끗':'';sp.appendChild(sm)}
+  else if(tok[0]==='t'){const v=tok.slice(1);sp.className='tc'+(/[♥♦]/.test(v)?' r':'');sp.textContent=v}
+  else{const i=document.createElement('i');i.textContent=tok;return i}
+  return sp}
+function exLine(toks,el){for(const x of toks)el.appendChild(chip2(x))}
+function openChart(){
+  const c=game.chart;if(!c)return;
+  $('chartT').textContent=c.title;$('chartNote').textContent=c.note||'';
+  let mine='';try{if(st&&game.myHand){const me=myColor();mine=game.myHand(st,me>=0?me:0)||''}}catch(e){}
+  const ol=$('chartList');ol.textContent='';
+  for(const r of c.rows){const li=document.createElement('li');if(mine&&r.names.includes(mine))li.className='me';
+    const b=document.createElement('b');b.textContent=r.n;const ex=document.createElement('span');ex.className='ex';exLine(r.ex,ex);
+    if(r.d){const i=document.createElement('i');i.textContent=' '+r.d;ex.appendChild(i)}li.append(b,ex);ol.appendChild(li)}
+  const sp=$('chartSp');sp.textContent='';
+  if(c.special&&c.special.length){const box=document.createElement('div');box.className='jsp';const h=document.createElement('h3');h.textContent=c.spTitle||'특수 패';box.appendChild(h);
+    for(const r of c.special){const p=document.createElement('p');const b=document.createElement('b');b.textContent=r.n;p.appendChild(b);exLine(r.ex,p);const i=document.createElement('i');i.textContent=r.d;p.appendChild(i);if(mine&&r.names&&r.names.includes(mine))p.style.color='#ffd36a';box.appendChild(p)}
+    sp.appendChild(box)}
+  $('chart').hidden=false;$('chartClose').focus();
+}
+$('chartBtn').addEventListener('click',openChart);
+$('chartClose').addEventListener('click',()=>{$('chart').hidden=true});
+$('chart').addEventListener('click',e=>{if(e.target.id==='chart')$('chart').hidden=true});
+$('chart').addEventListener('keydown',e=>{if(e.key==='Escape')$('chart').hidden=true});
 $('betSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;betTier=+b.dataset.v;G.betTier=betTier;save();ui()});
 $('refill').addEventListener('click',()=>{if(getW()<10&&!cmt){setW(WSTART);ui()}});
 // 로그인 창: 이 기기 안에서만 쓰는 가벼운 잠금(진짜 보안 아님)

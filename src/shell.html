@@ -67,6 +67,25 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .mebtn:hover{background:rgba(0,0,0,.35)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(5,15,12,.72);display:grid;place-items:center;padding:16px}
 .modal[hidden]{display:none}
+.chartbtn{width:100%;margin:12px 0 0}
+.modal .card.wide{width:min(560px,100%)}
+.jok{list-style:none;margin:0;padding:0;counter-reset:j}
+.jok li{display:grid;grid-template-columns:28px 108px 1fr;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;counter-increment:j}
+.jok li:nth-child(odd){background:rgba(255,255,255,.04)}
+.jok li::before{content:counter(j);font:400 15px "Do Hyeon",sans-serif;color:var(--mute);text-align:center}
+.jok li.me{background:rgba(255,211,106,.18);box-shadow:inset 0 0 0 2px #ffd36a}
+.jok b{font:400 18px "Do Hyeon",sans-serif}
+.jok .ex{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13.5px;color:var(--mute)}
+.jok .ex i{font-style:normal}
+.hw{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:26px;height:38px;border-radius:4px;background:linear-gradient(#8e2a3a,#4a1220);border:2px solid #fbf6ea;color:#fff7e0;font:400 15px/1 "Do Hyeon",sans-serif;position:relative}
+.hw small{font-size:9px;line-height:1;margin-top:2px;color:#ffd36a}
+.hw.g small{color:#ff8a72}
+.tc{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:36px;padding:0 3px;border-radius:4px;background:#fdfcf7;color:#1d1d22;font:400 15px/1 "Do Hyeon",sans-serif}
+.tc.r{color:#c62828}
+.jsp{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.2)}
+.jsp h3{margin:0 0 6px;font:400 17px "Do Hyeon",sans-serif}
+.jsp p{margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+@media(max-width:600px){.jok li{grid-template-columns:22px 86px 1fr;gap:6px;padding:6px}.jok b{font-size:16px}}
 .modal .card{width:min(420px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#1c3d34;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .modal h2{margin:0 0 6px;font:400 28px/1.2 "Do Hyeon",sans-serif}
 .lmute{color:var(--mute);font-size:14px;margin:0 0 14px}
@@ -112,6 +131,15 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
   <nav class="tabs" id="tabs" aria-label="게임 고르기"></nav>
   <button class="mebtn" id="meBtn" type="button"></button>
 </header>
+<div class="modal" id="chart" hidden>
+  <div class="card wide" role="dialog" aria-modal="true" aria-labelledby="chartT">
+    <h2 id="chartT">족보</h2>
+    <p class="lmute" id="chartNote"></p>
+    <ol class="jok" id="chartList"></ol>
+    <div id="chartSp"></div>
+    <button class="btn main" id="chartClose" type="button" style="width:100%;margin-top:12px">닫기</button>
+  </div>
+</div>
 <div class="modal" id="login" hidden>
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="loginT">
     <h2 id="loginT">누구세요?</h2>
@@ -191,6 +219,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
       <button class="btn main" id="reset">새 게임</button>
     </div>
     <div id="extra"></div>
+    <button class="btn chartbtn" id="chartBtn" type="button" style="display:none">📜 족보 보기</button>
     <details class="rules">
       <summary>규칙</summary>
       <ul id="rules"></ul>

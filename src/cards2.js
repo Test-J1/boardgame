@@ -169,6 +169,21 @@ GAMES.push({
   id:'holdem',name:'홀덤',blurb:'리밋 텍사스 홀덤 1:1. 내 카드 2장과 공용 카드 5장으로 가장 좋은 패를 만듭니다. 칩 지갑과 이어져 있어요.',
   rules:['국제 표준 리밋 텍사스 홀덤(헤즈업)입니다. 선(딜러)이 스몰 블라인드, 후가 빅 블라인드를 냅니다. 빅 블라인드는 걸 칩만큼, 스몰은 그 절반.','각자 카드 2장을 받고, 프리플롭 → 플롭(공용 3장) → 턴(1장) → 리버(1장) 순서로 베팅합니다. 프리플롭은 선이, 그 뒤로는 후가 먼저 합니다.','리밋 방식: 체크·콜, 레이즈, 폴드(포기). 레이즈 금액은 정해져 있어요(프리플롭·플롭은 빅 블라인드만큼, 턴·리버는 두 배). 한 단계에 베팅·레이즈는 4번까지.','패 순위: 스트레이트 플러시 > 포카드 > 풀하우스 > 플러시 > 스트레이트 > 트리플 > 투 페어 > 원 페어 > 하이카드. 7장 중 가장 좋은 5장으로 겨룹니다.','이기면 상대가 낸 칩을 가져옵니다. 컴퓨터는 내 카드를 보지 않고 확률로 판단합니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:650,
+  chart:{title:'홀덤 족보',note:'위에서부터 높은 순서예요. 내 카드 2장 + 공용 카드 5장 중 가장 좋은 5장으로 겨뤄요. 노란 줄이 지금 내 패예요.',
+    rows:[
+      {n:'스트레이트 플러시',ex:['t10♠','tJ♠','tQ♠','tK♠','tA♠'],d:'같은 무늬 연속 5장 (A부터면 로열 플러시)',names:['스트레이트 플러시']},
+      {n:'포카드',ex:['t9♠','t9♥','t9♦','t9♣','tK♠'],d:'같은 숫자 4장',names:['포카드']},
+      {n:'풀하우스',ex:['tQ♠','tQ♥','tQ♦','t5♣','t5♠'],d:'트리플 + 원 페어',names:['풀하우스']},
+      {n:'플러시',ex:['t2♥','t6♥','t9♥','tJ♥','tK♥'],d:'같은 무늬 5장',names:['플러시']},
+      {n:'스트레이트',ex:['t5♣','t6♦','t7♠','t8♥','t9♣'],d:'숫자 연속 5장 (A-2-3-4-5도 됨)',names:['스트레이트']},
+      {n:'트리플',ex:['t7♠','t7♥','t7♦','tK♣','t2♠'],d:'같은 숫자 3장',names:['트리플']},
+      {n:'투 페어',ex:['tJ♠','tJ♥','t4♦','t4♣','tA♠'],d:'페어 두 개',names:['투 페어']},
+      {n:'원 페어',ex:['t10♠','t10♥','tK♦','t6♣','t3♠'],d:'같은 숫자 2장',names:['원 페어']},
+      {n:'하이카드',ex:['tA♠','tJ♦','t8♥','t6♣','t2♠'],d:'아무것도 없으면 높은 카드로',names:['하이카드']}],
+    special:[{n:'같은 족보끼리',ex:[],d:'더 높은 숫자가 이겨요(A가 가장 높음). 그래도 같으면 남은 카드(키커)를 비교하고, 완전히 같으면 판돈을 나눠요.'}],spTitle:'비길 때'},
+  myHand(s,me){if(!s.dealt)return '';const cs=[...s.hole[me],...shownBoard(s)];
+    if(cs.length>=5){let best=0;const n=cs.length;for(let a=0;a<n;a++)for(let b=a+1;b<n;b++)for(let c=b+1;c<n;c++)for(let d=c+1;d<n;d++)for(let e=d+1;e<n;e++){const v=eval5([cs[a],cs[b],cs[c],cs[d],cs[e]]);if(v>best)best=v}return HCAT[catOf(best)]}
+    return pr(cs[0])===pr(cs[1])?'원 페어':'하이카드'},
   init:()=>({dealt:false,bb:10,hole:[[],[]],board:[],put:[0,0],t:0,street:0,acted:[false,false],act:[0,0],raises:0,fold:-1,done:false,n:0}),
   turn:s=>s.t,moves:hdMoves,play:hdPlay,
   end(s){if(!s.done)return null;const N=['선','후'];
@@ -273,6 +288,15 @@ GAMES.push({
   id:'onecard',name:'원카드',blurb:'같은 무늬나 같은 숫자를 내며 손패를 먼저 다 털면 이기는 카드 놀이. 공격 카드와 조커가 있어요.',
   rules:['트럼프 52장과 조커 2장을 씁니다. 7장씩 받고, 바닥 카드와 무늬나 숫자가 같은 카드를 냅니다. 낼 카드가 없으면 한 장 가져옵니다.','공격: 2는 2장, A는 3장, ♠A는 5장, 흑백 조커는 5장, 컬러 조커는 7장. 공격을 받으면 공격 카드(무늬·숫자가 맞거나 조커)로 막아 넘기거나, 쌓인 장수만큼 가져옵니다.','J·Q·K를 내면 한 번 더 냅니다(둘이 할 때 건너뛰기·방향 바꾸기와 같음). 7을 내면 다음 무늬를 정합니다. 조커 다음에는 아무 카드나 낼 수 있습니다.','손패를 먼저 다 털면 승리, 손패가 20장 이상이 되면 파산으로 집니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:600,
+  chart:{title:'원카드 카드 효과',btn:'카드 효과 보기',note:'공격 카드는 위로 갈수록 세요. 공격을 받으면 공격 카드로 막아 넘기거나, 쌓인 장수만큼 가져와요.',
+    rows:[
+      {n:'컬러 조커',ex:['t★'],d:'7장 공격 · 아무 데나 낼 수 있음',names:[]},
+      {n:'흑백 조커',ex:['t★'],d:'5장 공격 · 아무 데나 낼 수 있음',names:[]},
+      {n:'♠A',ex:['tA♠'],d:'5장 공격',names:[]},
+      {n:'A',ex:['tA♥','tA♦','tA♣'],d:'3장 공격',names:[]},
+      {n:'2',ex:['t2♠','t2♥'],d:'2장 공격',names:[]},
+      {n:'J · Q · K',ex:['tJ♠','tQ♥','tK♦'],d:'한 번 더 내기 (둘이 할 때)',names:[]},
+      {n:'7',ex:['t7♣'],d:'다음 무늬를 내가 정함',names:[]}]},
   init:()=>({dealt:false,hands:[[],[]],deck:[],pile:[],top:-1,suit:0,pen:0,anyNext:false,t:0,done:false,win:-1,bust:-1,n:0,last:0}),
   turn:s=>s.t,moves:ocMoves,play:ocPlay,
   end(s){if(!s.done)return null;const N=['선','후'];if(s.bust>=0)return {w:1-s.bust,why:N[s.bust]+' 손패 20장, 파산'};return {w:s.win,why:'손패를 다 털었어요'}},

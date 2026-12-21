@@ -184,7 +184,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1221b';
+const BUILD='v1221c';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -389,6 +389,7 @@ function ui(){
   $('reset').disabled=(on&&mc<0)||(usesW()&&cmt>0&&!e);$('reset').title=$('reset').disabled&&!on?'칩을 건 판이 끝나면 새로 시작할 수 있어요':'';
   $('undo').disabled=thinking||!hist.length||(mode==='ai'&&!replayHasHuman());
   $('aiOpts').style.display=mode==='ai'?'':'none';
+  $('chartBtn').style.display=game.chart?'':'none';$('chartBtn').textContent=game.chart?'📜 '+(game.chart.btn||'족보 보기'):'';
   const hasBet=!!game.exposure;$('betOpts').style.display=hasBet?'':'none';
   if(hasBet){for(const b of $('betSeg').children){b.setAttribute('aria-pressed',+b.dataset.v===betTier)}
     $('walletShow').textContent=fmt(getW())+'칩'+(cmt?' (걸린 칩 '+fmt(cmt)+')':'');
@@ -565,6 +566,31 @@ $('reqNo').addEventListener('click',()=>lbAnswer(false));
 $('outCancel').addEventListener('click',()=>{if(!LB||!LB.pout)return;const o=LB.pout;clearTimeout(o.timer);LB.pout=null;LB.bus.pub({k:'cancel',id:LB.id,to:o.to,rid:o.rid});$('outBox').style.display='none';lbRender()});
 $('nickBtn').addEventListener('click',()=>openLogin());
 $('meBtn').addEventListener('click',()=>openLogin());
+// ---- 족보 보기 ----
+function chip2(tok){const sp=document.createElement('span');
+  if(tok[0]==='h'){const m=parseInt(tok.slice(1)),k=tok.slice(-1);sp.className='hw'+(k==='g'?' g':'');sp.textContent=m;const sm=document.createElement('small');sm.textContent=k==='g'?'光':k==='y'?'열끗':'';sp.appendChild(sm)}
+  else if(tok[0]==='t'){const v=tok.slice(1);sp.className='tc'+(/[♥♦]/.test(v)?' r':'');sp.textContent=v}
+  else{const i=document.createElement('i');i.textContent=tok;return i}
+  return sp}
+function exLine(toks,el){for(const x of toks)el.appendChild(chip2(x))}
+function openChart(){
+  const c=game.chart;if(!c)return;
+  $('chartT').textContent=c.title;$('chartNote').textContent=c.note||'';
+  let mine='';try{if(st&&game.myHand){const me=myColor();mine=game.myHand(st,me>=0?me:0)||''}}catch(e){}
+  const ol=$('chartList');ol.textContent='';
+  for(const r of c.rows){const li=document.createElement('li');if(mine&&r.names.includes(mine))li.className='me';
+    const b=document.createElement('b');b.textContent=r.n;const ex=document.createElement('span');ex.className='ex';exLine(r.ex,ex);
+    if(r.d){const i=document.createElement('i');i.textContent=' '+r.d;ex.appendChild(i)}li.append(b,ex);ol.appendChild(li)}
+  const sp=$('chartSp');sp.textContent='';
+  if(c.special&&c.special.length){const box=document.createElement('div');box.className='jsp';const h=document.createElement('h3');h.textContent=c.spTitle||'특수 패';box.appendChild(h);
+    for(const r of c.special){const p=document.createElement('p');const b=document.createElement('b');b.textContent=r.n;p.appendChild(b);exLine(r.ex,p);const i=document.createElement('i');i.textContent=r.d;p.appendChild(i);if(mine&&r.names&&r.names.includes(mine))p.style.color='#ffd36a';box.appendChild(p)}
+    sp.appendChild(box)}
+  $('chart').hidden=false;$('chartClose').focus();
+}
+$('chartBtn').addEventListener('click',openChart);
+$('chartClose').addEventListener('click',()=>{$('chart').hidden=true});
+$('chart').addEventListener('click',e=>{if(e.target.id==='chart')$('chart').hidden=true});
+$('chart').addEventListener('keydown',e=>{if(e.key==='Escape')$('chart').hidden=true});
 $('betSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;betTier=+b.dataset.v;G.betTier=betTier;save();ui()});
 $('refill').addEventListener('click',()=>{if(getW()<10&&!cmt){setW(WSTART);ui()}});
 // 로그인 창: 이 기기 안에서만 쓰는 가벼운 잠금(진짜 보안 아님)
