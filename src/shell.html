@@ -41,12 +41,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;curso
 .msg{color:var(--mute);min-height:1.55em;margin:0 0 16px;font-size:15px}
 .msg.win{color:#ffd27a}
 .score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-.score div{background:rgba(255,255,255,.06);border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px}
-.score b{font:400 26px/1 "Do Hyeon",sans-serif;margin-left:auto;font-variant-numeric:tabular-nums}
-.score small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score div{background:rgba(255,255,255,.06);border-radius:10px;padding:10px 8px;display:flex;align-items:center;gap:6px;min-width:0}
+.score b{font:400 clamp(17px,2vw,26px)/1 "Do Hyeon",sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:auto;font-variant-numeric:tabular-nums}
+.score small{font-size:13px;flex:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 label.l{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.25);border-radius:10px;padding:4px;margin-bottom:14px;gap:4px}
-.seg.three{grid-template-columns:1fr 1fr 1fr}.solo #aiOpts{display:none!important}.seg button:disabled{opacity:.35;cursor:not-allowed}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding-left:2px;padding-right:2px}
+.seg.three{grid-template-columns:1fr 1fr 1fr}.solo #aiOpts{display:none!important}.seg button:disabled{opacity:.35;cursor:not-allowed}.wallet{display:flex;align-items:center;gap:10px;margin:-4px 0 4px;flex-wrap:wrap}.wallet span{opacity:.7;font-size:14px}.wallet b{font:400 22px "Do Hyeon",sans-serif;color:#ffd36a}.wallet .btn{padding:6px 12px;min-height:0;font-size:14px}#walletNote{font-size:12.5px;margin:2px 0 12px}.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button{padding-left:2px;padding-right:2px}
 .seg button{background:none;color:var(--ink);border:0;border-radius:8px;min-height:40px;font:inherit;font-size:15px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--wood);color:#2a1c0a;font-weight:700}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
@@ -158,6 +158,12 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
         <button data-v="max" aria-pressed="false">최강</button>
         <button data-v="god" aria-pressed="false" title="최강보다 조금 더 오래 생각해요(한 수 4초 안팎)">끝판왕</button>
       </div>
+    </div>
+    <div id="betOpts" style="display:none">
+      <label class="l">걸 칩</label>
+      <div class="seg four" id="betSeg"><button data-v="0">10</button><button data-v="1">50</button><button data-v="2">100</button><button data-v="3">500</button></div>
+      <div class="wallet"><span>내 칩</span><b id="walletShow"></b><button class="btn" id="refill" type="button" style="display:none">1,000칩 다시 받기</button></div>
+      <p class="lmute" id="walletNote"></p>
     </div>
     <div id="onOpts" style="display:none">
       <div class="req" id="reqBox" style="display:none"><p id="reqText"></p><div class="row2"><button class="btn main" id="reqYes">수락</button><button class="btn" id="reqNo">거절</button></div></div>

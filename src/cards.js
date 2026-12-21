@@ -4,6 +4,8 @@ const DEAL=90000;
 function rng(seed){let a=(seed+7)*2654435761>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function shuffled(n,seed){const r=rng(seed),a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 const rnd=n=>Math.floor(Math.random()*n);
+// 걸 칩 단계: 화면의 '걸 칩' 선택(G.betTier)을 따름
+const TIERS=[10,50,100,500];G.TIERS=TIERS;const tier=()=>Math.min(3,Math.max(0,G.betTier|0));
 const SUIT=['♠','♥','♦','♣'],RANK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 const rk=c=>c%52%13,su=c=>Math.floor(c%52/13);
 // ---- 그리기 도우미 ----
@@ -37,12 +39,13 @@ function row(ctx,cx,y,w,cards,openFn,hl){const step=w*.62,tot=w+step*(cards.leng
 // =========================================================
 // 블랙잭: 6벌, 딜러는 소프트 17에서 멈춤, 블랙잭 3:2, 보험 2:1, 더블·스플릿·항복
 // =========================================================
-const BJ_BET=20,HIT=-1,STAND=-2,DBL=-3,SPLIT=-4,SURR=-5,INS=-6,NOINS=-7,NEXT=-8;
+const HIT=-1,STAND=-2,DBL=-3,SPLIT=-4,SURR=-5,INS=-6,NOINS=-7,NEXT=-8;
 const bv=c=>{const r=rk(c);return r===0?11:r>=9?10:r+1};
 function tot(h){let t=0,a=0;for(const c of h){const v=bv(c);t+=v;if(v===11)a++}while(t>21&&a){t-=10;a--}return {t,soft:a>0}}
 const natural=(s,h)=>s.hands.length===1&&!h.split&&h.c.length===2&&tot(h.c).t===21;
 const dealerBJ=s=>s.d.length===2&&tot(s.d).t===21;
-let DEALS10=null;const deals=()=>DEALS10||(DEALS10=[...Array(10000).keys()].map(i=>DEAL+i));
+let DEALS8=null;const deals=()=>DEALS8||(DEALS8=[...Array(8000).keys()].map(i=>DEAL+i));
+const tierDeal=(span)=>DEAL+tier()*span+rnd(span);
 function bjCopy(s){return {...s,hands:s.hands.map(h=>({...h,c:h.c.slice()})),d:s.d.slice()}}
 function bjSettle(s){
   let net=0;const lines=[];const dbj=dealerBJ(s),dt=tot(s.d).t;
@@ -68,18 +71,19 @@ function bjAdvance(s){
 }
 function bjPlay(s0,m){
   const s=bjCopy(s0);s.n++;s.last=m;const draw=()=>s.shoe[s.ptr++];
-  if(m>=DEAL){s.shoe=shuffled(312,m-DEAL);s.ptr=0;s.dealt=true;
-    const p=[draw()],d=[draw()];p.push(draw());d.push(draw());s.hands=[{c:p,bet:BJ_BET}];s.d=d;s.cur=0;s.t=0;
+  if(m>=DEAL){s.ptr=0;s.dealt=true;
+    const k=Math.floor((m-DEAL)/2000);s.shoe=shuffled(312,(m-DEAL)%2000+k*7919);s.bet0=TIERS[k];
+    const p=[draw()],d=[draw()];p.push(draw());d.push(draw());s.hands=[{c:p,bet:s.bet0}];s.d=d;s.cur=0;s.t=0;
     if(bv(d[0])===11){s.phase='ins';return s}
     return bjAfterIns(s);
   }
-  if(m===INS||m===NOINS){s.ins=m===INS?BJ_BET/2:0;return bjAfterIns(s)}
+  if(m===INS||m===NOINS){s.ins=m===INS?s.bet0/2:0;return bjAfterIns(s)}
   if(s.phase==='play'){const h=s.hands[s.cur];
     if(m===HIT)h.c.push(draw());
     else if(m===STAND)h.done=true;
     else if(m===DBL){h.bet*=2;h.dbl=true;h.c.push(draw());h.done=true}
     else if(m===SURR){h.surr=true;h.done=true}
-    else if(m===SPLIT){const a=h.c[1],aces=bv(a)===11;h.c=[h.c[0],draw()];h.split=true;const nh={c:[a,draw()],bet:BJ_BET,split:true};
+    else if(m===SPLIT){const a=h.c[1],aces=bv(a)===11;h.c=[h.c[0],draw()];h.split=true;const nh={c:[a,draw()],bet:s.bet0,split:true};
       s.hands.splice(s.cur+1,0,nh);if(aces){h.aces=nh.aces=true;h.done=nh.done=true}}
     return bjAdvance(s);
   }
@@ -108,9 +112,9 @@ function bjMoves(s){
 }
 GAMES.push({
   id:'blackjack',name:'블랙잭',blurb:'딜러보다 21에 가깝게. 21을 넘으면(버스트) 집니다. 칩은 놀이용 점수예요.',
-  rules:['한 판에 20칩을 겁니다. 카드 6벌(312장)을 섞어 씁니다. 2~10은 숫자대로, J·Q·K는 10, A는 1 또는 11입니다.','처음 두 장이 A와 10점 카드면 블랙잭: 건 칩의 1.5배(3:2)를 받습니다. 딜러도 블랙잭이면 비깁니다.','히트(한 장 더), 스탠드(멈춤), 더블(두 장일 때 칩을 두 배로 하고 딱 한 장), 스플릿(같은 점수 두 장을 두 손으로, 최대 4손; A는 한 장씩만), 항복(처음 두 장일 때 절반만 잃고 포기).','딜러의 보이는 카드가 A면 보험(10칩)을 들 수 있고, 딜러가 블랙잭이면 2배로 돌려받습니다. 딜러는 A나 10점 카드가 보이면 블랙잭인지 먼저 확인합니다.','딜러는 16 이하면 반드시 받고, 17 이상(소프트 17 포함)이면 멈춥니다.','점수판에는 나와 딜러가 딴 칩이 쌓입니다.'],
+  rules:['걸 칩(10·50·100·500)을 골라 겁니다. 카드 6벌(312장)을 섞어 씁니다. 2~10은 숫자대로, J·Q·K는 10, A는 1 또는 11입니다.','처음 두 장이 A와 10점 카드면 블랙잭: 건 칩의 1.5배(3:2)를 받습니다. 딜러도 블랙잭이면 비깁니다.','히트(한 장 더), 스탠드(멈춤), 더블(두 장일 때 칩을 두 배로 하고 딱 한 장), 스플릿(같은 점수 두 장을 두 손으로, 최대 4손; A는 한 장씩만), 항복(처음 두 장일 때 절반만 잃고 포기).','딜러의 보이는 카드가 A면 보험(건 칩의 절반)을 들 수 있고, 딜러가 블랙잭이면 2배로 돌려받습니다. 딜러는 A나 10점 카드가 보이면 블랙잭인지 먼저 확인합니다.','딜러는 16 이하면 반드시 받고, 17 이상(소프트 17 포함)이면 멈춥니다.','점수판에는 나와 딜러가 딴 칩이 쌓입니다.'],
   names:['나','딜러'],chips:['yellow','black'],aspect:1.25,input:'custom',solo:true,noUndo:true,noCount:true,cpuName:'딜러',aiDelay:650,
-  init:()=>({dealt:false,shoe:null,ptr:0,hands:[],cur:0,d:[],t:0,phase:'bet',ins:0,reveal:false,res:null,n:0,last:0}),
+  init:()=>({dealt:false,bet0:10,shoe:null,ptr:0,hands:[],cur:0,d:[],t:0,phase:'bet',ins:0,reveal:false,res:null,n:0,last:0}),
   turn:s=>s.t,moves:bjMoves,play:bjPlay,
   end(s){if(s.phase!=='done')return null;const r=s.res;
     if(r.net>0)return {w:0,pts:r.net,why:r.why+` · ${r.net}칩을 땄어요`};
@@ -118,19 +122,20 @@ GAMES.push({
     return {w:-1,why:r.why+' · 건 칩을 돌려받아요(푸시)'}},
   turnLabel(s,t){return !s.dealt?'칩을 걸고 시작':s.phase==='ins'?'보험을 들까요?':t===0?'내 차례':'딜러 차례'},
   note(s){if(!s.dealt)return '';if(s.phase==='play'){const h=s.hands[s.cur];return (s.hands.length>1?(s.cur+1)+'번 손 · ':'')+'내 점수 '+tot(h.c).t}return ''},
-  startHint:()=>'아래 버튼으로 20칩을 걸고 시작하세요.',
+  startHint:()=>'걸 칩을 고르고 아래 버튼으로 시작하세요.',
   extra(s){
-    if(!s.dealt)return [{label:'20칩 걸고 시작',move:DEAL+rnd(10000),main:true}];
-    if(s.phase==='ins')return [{label:'보험 들기 (10칩)',move:INS},{label:'보험 안 함',move:NOINS,main:true}];
+    if(!s.dealt)return [{label:TIERS[tier()]+'칩 걸고 시작',move:tierDeal(2000),main:true}];
+    if(s.phase==='ins')return [{label:'보험 들기 ('+s.bet0/2+'칩)',move:INS},{label:'보험 안 함',move:NOINS,main:true}];
     return [{label:'히트',move:HIT,main:true},{label:'스탠드',move:STAND},{label:'더블',move:DBL},{label:'스플릿',move:SPLIT},{label:'항복',move:SURR}];
   },
-  next:()=>[{label:'다음 판 (20칩)',move:DEAL+rnd(10000),main:true}],
+  next:()=>[{label:'다음 판 ('+TIERS[tier()]+'칩)',move:tierDeal(2000),main:true}],
+  exposure:s=>s.dealt?s.hands.reduce((a,h)=>a+h.bet,0)+s.ins:0,
   tap:()=>null,hit:()=>-1,
-  ai(s){if(!s.dealt)return DEAL+rnd(10000);if(s.phase==='dealer')return NEXT;if(s.phase==='ins')return NOINS;const t=tot(s.hands[s.cur].c).t;return t<17?HIT:STAND},
+  ai(s){if(!s.dealt)return tierDeal(2000);if(s.phase==='dealer')return NEXT;if(s.phase==='ins')return NOINS;const t=tot(s.hands[s.cur].c).t;return t<17?HIT:STAND},
   draw(ctx,W,H,s,v){
     felt(ctx,W,H);const cw=Math.min(W*.11,H*.15);
     txt(ctx,'블랙잭 3:2 · 딜러 소프트 17 멈춤 · 보험 2:1',W/2,H*.5,Math.max(11,W*.022),'rgba(255,233,170,.55)','center','"Gowun Dodum",sans-serif');
-    if(!s.dealt){txt(ctx,'20칩 걸고 시작을 누르세요',W/2,H*.3,W*.045,'rgba(255,255,255,.8)');return}
+    if(!s.dealt){txt(ctx,'걸 칩을 고르고 시작을 누르세요',W/2,H*.3,W*.045,'rgba(255,255,255,.8)');return}
     // 딜러
     const dOpen=i=>i===0||s.reveal;
     txt(ctx,'딜러'+(s.reveal?' · '+tot(s.d).t:' · '+bv(s.d[0])+(bv(s.d[0])===11?'(A)':'')),W/2,H*.07,W*.032,'#ffe9aa');
@@ -151,7 +156,6 @@ GAMES.push({
 // =========================================================
 // 바카라(푼토 방코): 8벌, 정해진 3번째 카드 규칙, 뱅커 승리는 5% 수수료
 // =========================================================
-const BAC_BET=20;
 const bacV=c=>{const r=rk(c);return r>=9?0:r+1};
 const pv=h=>h.reduce((a,c)=>a+bacV(c),0)%10;
 function bacSeq(seed){
@@ -168,16 +172,16 @@ const BETN=['플레이어','뱅커','타이'];
 let BAC_DEALS=null;
 function bacHands(s){const P=[],B=[];for(let i=0;i<s.shown;i++){const [w,c]=s.seq[i];(w?B:P).push(c)}return [P,B]}
 function bacResult(s){const [P,B]=bacHands(s),p=pv(P),b=pv(B),win=p>b?0:b>p?1:2;let d;
-  if(win===2)d=s.bet===2?BAC_BET*8:0;else d=s.bet===win?(win===1?BAC_BET*19/20:BAC_BET):-BAC_BET;
+  const A=s.amt;if(win===2)d=s.bet===2?A*8:0;else d=s.bet===win?(win===1?Math.floor(A*.95):A):-A;
   return {p,b,win,d}}
 GAMES.push({
   id:'baccarat',name:'바카라',blurb:'플레이어와 뱅커 중 9에 더 가까운 쪽을 맞히는 카드 놀이(푼토 방코). 칩은 놀이용 점수예요.',
-  rules:['한 판에 20칩을 플레이어·뱅커·타이 중 한 곳에 겁니다. 카드 8벌(416장)을 섞어 씁니다.','A는 1, 2~9는 숫자대로, 10·J·Q·K는 0점. 합의 일의 자리만 셉니다(예: 7+8=15 → 5).','처음 두 장씩 받아 한쪽이라도 8이나 9(내추럴)면 바로 끝납니다.','플레이어는 0~5면 한 장 더 받고 6·7이면 멈춥니다. 뱅커는 플레이어의 세 번째 카드에 따라 정해진 표대로 받습니다(국제 표준 규칙).','플레이어 적중은 1배, 뱅커 적중은 수수료 5%를 떼고 0.95배, 타이 적중은 8배를 받습니다. 타이가 나오면 플레이어·뱅커에 건 칩은 돌려받습니다.','카드는 정해진 순서대로 자동으로 나옵니다. 고르는 것은 어디에 걸지뿐입니다.'],
+  rules:['걸 칩을 골라 플레이어·뱅커·타이 중 한 곳에 겁니다. 카드 8벌(416장)을 섞어 씁니다.','A는 1, 2~9는 숫자대로, 10·J·Q·K는 0점. 합의 일의 자리만 셉니다(예: 7+8=15 → 5).','처음 두 장씩 받아 한쪽이라도 8이나 9(내추럴)면 바로 끝납니다.','플레이어는 0~5면 한 장 더 받고 6·7이면 멈춥니다. 뱅커는 플레이어의 세 번째 카드에 따라 정해진 표대로 받습니다(국제 표준 규칙).','플레이어 적중은 1배, 뱅커 적중은 수수료 5%를 떼고 0.95배, 타이 적중은 8배를 받습니다. 타이가 나오면 플레이어·뱅커에 건 칩은 돌려받습니다.','카드는 정해진 순서대로 자동으로 나옵니다. 고르는 것은 어디에 걸지뿐입니다.'],
   names:['나','딜러'],chips:['yellow','black'],aspect:1.25,input:'custom',solo:true,noUndo:true,noCount:true,cpuName:'딜러',aiDelay:550,
-  init:()=>({dealt:false,bet:-1,seq:[],shown:0,t:0,n:0,last:0}),
+  init:()=>({dealt:false,bet:-1,amt:10,seq:[],shown:0,t:0,n:0,last:0}),
   turn:s=>s.t,
   moves(s){if(!s.dealt)return BAC_DEALS||(BAC_DEALS=[...Array(9000).keys()].map(i=>DEAL+i));if(s.shown<s.seq.length)return [NEXT];return []},
-  play(s,m){if(m>=DEAL){const k=Math.floor((m-DEAL)/3000),seed=(m-DEAL)%3000;return {...s,dealt:true,bet:k,seq:bacSeq(seed+k*3001),shown:0,t:1,n:s.n+1,last:m}}
+  play(s,m){if(m>=DEAL){const c=Math.floor((m-DEAL)/750),k=Math.floor(c/4),seed=(m-DEAL)%750;return {...s,dealt:true,bet:k,amt:TIERS[c%4],seq:bacSeq(seed+c*751),shown:0,t:1,n:s.n+1,last:m}}
     if(m===NEXT)return {...s,shown:s.shown+1,n:s.n+1,last:m};return s},
   end(s){if(!s.dealt||s.shown<s.seq.length)return null;const r=bacResult(s);
     const why=`플레이어 ${r.p} : 뱅커 ${r.b} · ${r.win===2?'타이':BETN[r.win]+' 승'}`;
@@ -186,10 +190,11 @@ GAMES.push({
     return {w:-1,why:why+' · 건 칩을 돌려받아요'}},
   turnLabel(s){return !s.dealt?'어디에 걸까요?':'카드를 펼치는 중'},
   note:()=>'',startHint:()=>'아래에서 걸 곳을 고르세요.',
-  extra(s){const r=rnd(3000);return [0,1,2].map(k=>({label:BETN[k]+(k===1?' (0.95배)':k===2?' (8배)':' (1배)'),move:DEAL+k*3000+r,main:k===s.bet}))},
-  next(){const r=rnd(3000);return [0,1,2].map(k=>({label:'다음 판 · '+BETN[k],move:DEAL+k*3000+r,main:k===1}))},
+  extra(s){const r=rnd(750),a=tier();return [0,1,2].map(k=>({label:BETN[k]+(k===1?' (0.95배)':k===2?' (8배)':' (1배)'),move:DEAL+(k*4+a)*750+r,main:k===s.bet}))},
+  next(){const r=rnd(750),a=tier();return [0,1,2].map(k=>({label:'다음 판 · '+BETN[k],move:DEAL+(k*4+a)*750+r,main:k===1}))},
+  exposure:s=>s.dealt?s.amt:0,
   tap:()=>null,hit:()=>-1,
-  ai(s){return s.dealt?NEXT:DEAL+rnd(9000)},
+  ai(s){return s.dealt?NEXT:DEAL+(4+tier())*750+rnd(750)},
   draw(ctx,W,H,s,v){
     felt(ctx,W,H);const cw=Math.min(W*.1,H*.16),sz=W*.034;
     const spots=[[W*.27,'플레이어','#2a62c9'],[W*.73,'뱅커','#c0392b']];
@@ -206,7 +211,7 @@ GAMES.push({
     ctx.strokeStyle=s.bet===2?'#ffd36a':'rgba(255,255,255,.2)';ctx.lineWidth=s.bet===2?3:1.5;ctx.stroke();
     txt(ctx,'타이 8배',W/2,H*.8,sz,'#9be7b5');
     if(!s.dealt){txt(ctx,'플레이어 1배 · 뱅커 0.95배 · 타이 8배',W/2,H*.93,Math.max(11,W*.024),'rgba(255,233,170,.7)','center','"Gowun Dodum",sans-serif');return}
-    if(s.bet>=0){const cx=s.bet===2?W*.66:spots[s.bet][0]+W*.15,cy=s.bet===2?H*.8:H*.14;G.dot(ctx,cx,cy,W*.025,'#f2c230');txt(ctx,'20',cx,cy+1,W*.022,'#5a3d00')}
+    if(s.bet>=0){const cx=s.bet===2?W*.66:spots[s.bet][0]+W*.15,cy=s.bet===2?H*.8:H*.14;G.dot(ctx,cx,cy,W*.025,'#f2c230');txt(ctx,String(s.amt),cx,cy+1,W*.02,'#5a3d00')}
     if(s.shown>=s.seq.length){const r=bacResult(s);txt(ctx,r.win===2?'타이!':BETN[r.win]+' 승',W/2,H*.93,W*.042,r.d>0?'#9be7b5':'#ffe9aa')}
   }
 });
@@ -239,17 +244,18 @@ const ANTE=10,CHECK=-1,CALL=-2,HALF=-3,DDA=-4,DIE=-5,MAXR=4;
 const ACTN={[-1]:'체크',[-2]:'콜',[-3]:'하프',[-4]:'따당',[-5]:'다이'};
 function sdPlay(s0,m){
   const s={...s0,put:s0.put.slice(),act:s0.act.slice(),n:s0.n+1,last:m};
-  if(m>=DEAL){const d=shuffled(20,m-DEAL);s.h=[[d[0],d[2]],[d[1],d[3]]];s.dealt=true;s.t=0;s.put=[ANTE,ANTE];return s}
+  if(m>=DEAL){const k=Math.floor((m-DEAL)/2500),d=shuffled(20,(m-DEAL)%2500+k*2503);s.ante=TIERS[k];s.h=[[d[0],d[2]],[d[1],d[3]]];s.dealt=true;s.t=0;s.put=[s.ante,s.ante];return s}
   const t=s.t,owe=s.put[1-t]-s.put[t],pot=s.put[0]+s.put[1];s.act[t]=m;
   if(m===DIE){s.fold=t;s.done=true;return s}
   if(m===CHECK){if(s.checked){s.done=true;return s}s.checked=true;s.t=1-t;return s}
   if(m===CALL){s.put[t]+=owe;s.done=true;return s}
-  if(m===HALF){s.put[t]+=owe+Math.max(ANTE,Math.round((pot+owe)/2/5)*5);s.raises++;s.t=1-t;return s}
+  if(m===HALF){s.put[t]+=owe+Math.max(s.ante,Math.round((pot+owe)/2/5)*5);s.raises++;s.t=1-t;return s}
   if(m===DDA){s.put[t]+=owe*2;s.raises++;s.t=1-t;return s}
   return s;
 }
+let SD_DEALS=null;
 function sdMoves(s){
-  if(!s.dealt)return deals();if(s.done)return [];
+  if(!s.dealt)return SD_DEALS||(SD_DEALS=[...Array(10000).keys()].map(i=>DEAL+i));if(s.done)return [];
   const owe=s.put[1-s.t]-s.put[s.t];
   if(owe===0)return s.raises<MAXR?[CHECK,HALF,DIE]:[CHECK,DIE];
   return s.raises<MAXR?[CALL,HALF,DDA,DIE]:[CALL,DIE];
@@ -266,9 +272,9 @@ function equity(mine){
 }
 GAMES.push({
   id:'seotda',name:'섯다',blurb:'화투 두 장으로 족보를 겨루는 섯다. 베팅으로 상대를 접게 만들 수도 있어요. 칩은 놀이용 점수예요.',
-  rules:['화투 1~10월 20장을 씁니다. 둘 다 기본 10칩을 내고 두 장씩 받습니다. 선이 먼저 베팅합니다.','베팅: 체크(걸지 않고 넘김), 하프(판돈 절반만큼 올림), 따당(상대가 올린 만큼 두 배로), 콜(받기), 다이(포기). 올리기는 한 판에 4번까지입니다.','족보(높은 순): 38광땡 > 13·18광땡 > 장땡(10땡)~1땡 > 알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6) > 갑오(9끗)~1끗 > 망통(0끗).','암행어사(4·7 열끗)는 13·18광땡을 잡고, 땡잡이(3광·7 열끗)는 1~9땡을 잡습니다. 그 밖에는 각각 1끗, 망통입니다.','구사(4·9)는 상대가 알리 이하면, 멍텅구리구사(4·9 열끗)는 상대가 9땡 이하면 재경기(비김)입니다.','이기면 상대가 낸 칩을 가져옵니다. 점수판에는 딴 칩이 쌓입니다.'],
+  rules:['화투 1~10월 20장을 씁니다. 둘 다 기본 칩(걸 칩에서 고름)을 내고 두 장씩 받습니다. 선이 먼저 베팅합니다.','베팅: 체크(걸지 않고 넘김), 하프(판돈 절반만큼 올림), 따당(상대가 올린 만큼 두 배로), 콜(받기), 다이(포기). 올리기는 한 판에 4번까지입니다.','족보(높은 순): 38광땡 > 13·18광땡 > 장땡(10땡)~1땡 > 알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6) > 갑오(9끗)~1끗 > 망통(0끗).','암행어사(4·7 열끗)는 13·18광땡을 잡고, 땡잡이(3광·7 열끗)는 1~9땡을 잡습니다. 그 밖에는 각각 1끗, 망통입니다.','구사(4·9)는 상대가 알리 이하면, 멍텅구리구사(4·9 열끗)는 상대가 9땡 이하면 재경기(비김)입니다.','이기면 상대가 낸 칩을 가져옵니다. 점수판에는 딴 칩이 쌓입니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:700,
-  init:()=>({dealt:false,h:[[],[]],t:0,put:[0,0],act:[0,0],raises:0,checked:false,fold:-1,done:false,n:0,last:0}),
+  init:()=>({dealt:false,ante:10,h:[[],[]],t:0,put:[0,0],act:[0,0],raises:0,checked:false,fold:-1,done:false,n:0,last:0}),
   turn:s=>s.t,moves:sdMoves,play:sdPlay,
   end(s){if(!s.done)return null;const o=sdOutcome(s),N=['선','후'];
     if(o.how==='fold')return {w:o.w,pts:s.put[1-o.w],why:`${N[1-o.w]}이 다이`};
@@ -280,30 +286,32 @@ GAMES.push({
   note(s){if(!s.dealt)return '';return `판돈 ${s.put[0]+s.put[1]}칩`},
   startHint:()=>'아래 패 돌리기를 누르세요.',
   extra(s){
-    if(!s.dealt)return [{label:'패 돌리기 (기본 10칩)',move:DEAL+rnd(10000),main:true}];
+    if(!s.dealt)return [{label:'패 돌리기 (기본 '+TIERS[tier()]+'칩)',move:tierDeal(2500),main:true}];
     const owe=s.done?0:s.put[1-s.t]-s.put[s.t];
     return owe===0?[{label:'체크',move:CHECK,main:true},{label:'하프',move:HALF},{label:'다이',move:DIE}]
       :[{label:`콜 (${owe}칩)`,move:CALL,main:true},{label:'하프',move:HALF},{label:`따당 (${owe*2}칩)`,move:DDA},{label:'다이',move:DIE}];
   },
-  next:()=>[{label:'다음 판 (기본 10칩)',move:DEAL+rnd(10000),main:true}],
+  next:()=>[{label:'다음 판 (기본 '+TIERS[tier()]+'칩)',move:tierDeal(2500),main:true}],
+  exposure:(s,me)=>s.dealt?s.put[me]:0,
   tap:()=>null,hit:()=>-1,
   ai(s,level){
-    if(!s.dealt)return DEAL+rnd(10000);
+    if(!s.dealt)return tierDeal(2500);
     const ms=sdMoves(s);if(!ms.length)return null;
     const t=s.t,owe=s.put[1-t]-s.put[t],pot=s.put[0]+s.put[1];
     const eq=equity(s.h[t]),r=Math.random();
     if(level==='easy'){if(owe>0&&eq<.35&&r<.6)return DIE;if(eq>.8&&ms.includes(HALF)&&r<.5)return HALF;return owe?CALL:CHECK}
     const smart=level==='max'||level==='god';
     // 상대가 많이 올릴수록 강한 패로 봄
-    const need=owe/(pot+owe)+(smart?.06*s.raises:.03*s.raises);
-    const bluff=smart&&r<(level==='god'?.12:.09);
+    // 상대가 올린 만큼 상대 패를 강하게 봄: 올리기 한 번마다 필요한 승률을 높임
+    const need=owe/(pot+owe)+(smart?.07:.03)*s.raises;
+    const bluff=smart&&owe===0&&s.raises===0&&r<(level==='god'?.06:.04);
     if(owe>0){
-      if(eq<need-(bluff?.15:0))return DIE;
-      if(eq>.9&&ms.includes(DDA)&&r<.5)return DDA;
-      if(ms.includes(HALF)&&(eq>.8||(bluff&&eq>.3&&s.raises<2)))return HALF;
+      if(eq<need)return DIE;
+      if(eq>.92&&ms.includes(DDA)&&r<.5)return DDA;
+      if(ms.includes(HALF)&&eq>(smart?.82+.04*s.raises:.8))return HALF;
       return CALL;
     }
-    if(ms.includes(HALF)&&(eq>.68||bluff))return HALF;
+    if(ms.includes(HALF)&&(eq>(smart?.66:.68)||bluff))return HALF;
     return CHECK;
   },
   draw(ctx,W,H,s,v){
