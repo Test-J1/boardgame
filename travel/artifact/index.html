@@ -66,6 +66,8 @@ h1{margin:0;font-size:22px;line-height:1.1;letter-spacing:-.4px}
 #plBox{display:flex;flex-direction:column;gap:8px}
 .pnew{border:1px dashed var(--line);border-radius:12px;padding:0 12px}
 .pnew summary{cursor:pointer;min-height:46px;display:flex;align-items:center;font-weight:700;color:var(--acc)}
+.pnew summary small{margin-left:8px;font-weight:500;font-size:13px;color:var(--sub)}
+.pnew[open] summary small{display:none}
 .pnew[open]{padding-bottom:12px}
 .pnew form,.plh{display:flex;flex-direction:column;gap:8px}
 .pr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -1762,8 +1764,9 @@ function drawPlanList(){
   const ps=[...plans.entries()].sort((a,b)=>{const x=planLeft(a[1]),y=planLeft(b[1]),pa=x!=null&&x+a[1].days<=0,pb=y!=null&&y+b[1].days<=0;return(pa-pb)||((pa?-1:1)*((x??9999)-(y??9999)))});
   const key=JSON.stringify([ps,readOnly,today()]);if(box.dataset.k===key)return;box.dataset.k=key;
   box.innerHTML=`<h3 class="wh">여행 계획</h3>${ps.map(([id,p])=>{const b=planBadge(p);return `<button class="plc${b==='다녀옴'?' past':''}" data-pl="${esc(id)}"><span class="t"><b>${esc(p.title)}</b><small>${esc(planRange(p))} · ${p.days===1?'당일':(p.days-1)+'박 '+p.days+'일'} · 일정 ${p.items.length}개</small></span>${b?`<span class="bd">${b}</span>`:''}</button>`}).join('')}
-    ${readOnly?'':`<details class="pnew" id="pNew"${ps.length?'':' open'}><summary>＋ 새 여행 계획</summary><form id="pForm"><input id="pT" maxlength="40" placeholder="여행 이름 (예: 제주 여행)" required aria-label="여행 이름"><div class="pr2"><label>떠나는 날<input id="pS" type="date"></label><label>며칠<select id="pD">${Array.from({length:14},(_,i)=>`<option value="${i+1}"${i===2?' selected':''}>${i===0?'당일':i+'박 '+(i+1)+'일'}</option>`).join('')}</select></label></div><button class="b p">만들기</button></form></details>`}`;
+    ${readOnly?'':`<details class="pnew" id="pNew"><summary>＋ 새 여행 계획${ps.length?'':'<small>날짜별로 갈 곳을 정리해요</small>'}</summary><form id="pForm"><input id="pT" maxlength="40" placeholder="여행 이름 (예: 제주 여행)" required aria-label="여행 이름"><div class="pr2"><label>떠나는 날<input id="pS" type="date"></label><label>며칠<select id="pD">${Array.from({length:14},(_,i)=>`<option value="${i+1}"${i===2?' selected':''}>${i===0?'당일':i+'박 '+(i+1)+'일'}</option>`).join('')}</select></label></div><button class="b p">만들기</button></form></details>`}`;
   box.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{planId=b.dataset.pl;$('body').innerHTML='';renderWish();document.querySelector('aside').scrollTop=Math.min(document.querySelector('aside').scrollTop,$('body').offsetTop-60)});
+  if($('pNew'))$('pNew').addEventListener('toggle',e=>{if(e.target.open)$('pT').focus()});
   if($('pForm'))$('pForm').onsubmit=e=>{e.preventDefault();const t=$('pT').value.trim();if(!t)return;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     savePlan(id,{title:t.slice(0,40),start:$('pS').value||'',days:+$('pD').value||1,items:[],updated:Date.now()});planId=id;$('body').innerHTML='';renderWish()};
 }
