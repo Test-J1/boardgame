@@ -3,18 +3,37 @@
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),box=$('box');
 let game=GAMES[0],hist=[],st=null,legalNow=[],sel=-1,hover=-1,thinking=false,aiTimer=0;
-let mode='ai',human=0,level='hard',scores={};
-let guestScores={};
-try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)guestScores=s.scores}catch(e){}
+let mode='ai',human=0,level='hard',scores={},soloHuman=null;
+let guestScores={},guestWallet=1000,betTier=0;
+try{const s=JSON.parse(localStorage.getItem('boardgames')||'{}');if(s.mode&&s.mode!=='online')mode=s.mode;if(s.level)level=s.level;if(s.scores)guestScores=s.scores;if(Number.isFinite(s.wallet))guestWallet=s.wallet;if(Number.isInteger(s.bet))betTier=Math.min(3,Math.max(0,s.bet))}catch(e){}
+G.betTier=betTier;
 // ---- 간단 로그인: 이 기기에 이름(과 선택 비밀번호)별로 점수 저장 ----
 let PROF={cur:null,list:{}};
 try{const p=JSON.parse(localStorage.getItem('bg-profiles')||'null');if(p&&p.list&&typeof p.list==='object')PROF={cur:p.list[p.cur]?p.cur:null,list:p.list}}catch(e){}
 scores=PROF.cur?PROF.list[PROF.cur].scores:guestScores;
 const saveProf=()=>{try{localStorage.setItem('bg-profiles',JSON.stringify(PROF))}catch(e){}};
-const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores:guestScores}))}catch(e){}if(PROF.cur)saveProf()};
+const save=()=>{try{localStorage.setItem('boardgames',JSON.stringify({mode:mode==='online'?'ai':mode,level,scores:guestScores,wallet:guestWallet,bet:betTier}))}catch(e){}if(PROF.cur)saveProf()};
 const sc=()=>scores[game.id]||(scores[game.id]=[0,0]);
 // 컴퓨터와 할 때는 색이 아니라 사람 기준(나·컴퓨터)으로 셈
 const aiSc=()=>scores[game.id+':ai']||(scores[game.id+':ai']=[0,0]);
+const ptsOf=e=>e&&e.pts>0?e.pts:1;
+// ---- 칩 지갑: 돈 거는 게임(블랙잭·바카라·섯다·슬롯…)이 함께 씀. 컴퓨터와 할 때만 오감 ----
+const WSTART=1000;
+const getW=()=>{if(PROF.cur){const p=PROF.list[PROF.cur];if(!Number.isFinite(p.wallet))p.wallet=WSTART;return p.wallet}return guestWallet};
+const setW=v=>{v=Math.max(0,Math.round(v));if(PROF.cur)PROF.list[PROF.cur].wallet=v;else guestWallet=v;save();if(typeof meUI==='function')meUI()};
+let cmt=0;  // 이번 판에 이미 지갑에서 빼 둔 칩
+const usesW=()=>mode==='ai'&&!!game.exposure;
+function walletSync(){
+  if(!usesW()||!st)return;
+  const ex=game.exposure(st,human);if(ex>cmt){setW(getW()-(ex-cmt));cmt=ex}
+  const e=game.end(st);
+  if(e&&!st._paid){st._paid=true;const net=e.w===human?ptsOf(e):e.w>=0?-ptsOf(e):0;setW(getW()+cmt+net);cmt=0}
+}
+function afford(m,fresh){
+  if(!usesW())return true;
+  try{const base=fresh?game.init():st,ns=game.play(base,m);return game.exposure(ns,human)-(fresh?0:cmt)<=getW()}catch(e){return true}
+}
+const fmt=n=>n.toLocaleString('ko-KR');
 const bump=(w,d)=>{const a=mode==='ai'?aiSc():sc(),i=mode==='ai'?(w===human?0:1):w;a[i]=Math.max(0,a[i]+d);save()};
 
 let W=0,H=0;
@@ -33,16 +52,19 @@ const canMove=()=>{
   if(mode==='online')return !!(net&&net.st&&net.st.b&&net.st.w&&present(net.st.b)&&present(net.st.w)&&myColor()===game.turn(st));
   return mode==='pvp'||game.turn(st)===human;
 };
+let rafOn=false;
 function draw(){
   if(!W||!st)return;
   ctx.clearRect(0,0,W,H);
   const targets=sel>=0?[...new Set(legalNow.filter(m=>m>=0&&Math.floor((m%10000)/100)===sel).map(m=>m%100))]:[];
-  game.draw(ctx,W,H,st,{sel,targets,hover,flip:flipView(),legal:legalNow,canMove:canMove(),me:myColor()});
+  const more=game.draw(ctx,W,H,st,{sel,targets,hover,flip:flipView(),legal:legalNow,canMove:canMove(),me:myColor()});
+  if(more===true&&!rafOn){rafOn=true;requestAnimationFrame(()=>{rafOn=false;draw()})}
 }
 
 function afterMove(local){
   const e=game.end(st);
-  if(e&&local&&e.w>=0&&mode!=='online')bump(e.w,1);
+  if(e&&local&&e.w>=0&&mode!=='online')bump(e.w,ptsOf(e));
+  if(local)walletSync();
   refresh();maybeAI();
 }
 function doMove(m){
@@ -53,7 +75,7 @@ function doMove(m){
 let worker=null,aiSeq=0;
 try{
   const src=document.getElementById('games').textContent+`
-self.onmessage=e=>{const d=e.data,g=GAMES.find(x=>x.id===d.gid);let s=g.init();for(const m of d.hist)s=g.play(s,m);let m=null;try{m=g.ai(s,d.level)}catch(err){m=null}postMessage({id:d.id,m})};`;
+self.onmessage=e=>{const d=e.data,g=GAMES.find(x=>x.id===d.gid);G.betTier=d.bet|0;let s=g.init();for(const m of d.hist)s=g.play(s,m);let m=null;try{m=g.ai(s,d.level)}catch(err){m=null}postMessage({id:d.id,m})};`;
   worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
   worker.onmessage=e=>onAI(e.data.id,e.data.m);
   worker.onerror=()=>{worker=null};
@@ -71,23 +93,25 @@ function maybeAI(){
   thinking=true;sel=-1;ui();draw();
   const id=++aiSeq;aiReq={id,gid:game.id,len:hist.length};
   clearTimeout(aiTimer);
+  const delay=game.aiDelay||120;
   aiTimer=setTimeout(()=>{
     if(!aiReq||aiReq.id!==id)return;
-    if(worker){try{worker.postMessage({id,gid:game.id,hist:hist.slice(),level});return}catch(e){worker=null}}
+    if(worker){try{worker.postMessage({id,gid:game.id,hist:hist.slice(),level,bet:betTier});return}catch(e){worker=null}}
     let m=null;try{m=game.ai(st,level)}catch(e){}
     onAI(id,m);
-  },120);
+  },delay);
 }
 function cancelAI(){aiReq=null;thinking=false;clearTimeout(aiTimer)}
 
 function reset(){
   cancelAI();hidePromo();
   if(mode==='online'){if(net&&net.st&&myColor()>=0)netNewGame();else{hist=[];st=game.init();refresh()}return}
-  hist=[];st=game.init();refresh();maybeAI();
+  cmt=0;hist=[];st=game.init();refresh();maybeAI();
 }
 function undo(){
   if(mode==='online'||thinking||!hist.length)return;
-  const e=game.end(st);if(e&&e.w>=0)bump(e.w,-1);
+  if(game.noUndo)return;
+  const e=game.end(st);if(e&&e.w>=0)bump(e.w,-ptsOf(e));
   if(mode==='ai'){
     let s=replay(hist);
     do{hist.pop();s=replay(hist)}while(hist.length&&game.turn(s)!==human);
@@ -160,7 +184,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1215a';
+const BUILD='v1221c';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -253,7 +277,7 @@ const prefix=(a,b)=>a.every((v,i)=>b[i]===v);
 function send(){if(net&&net.st)Promise.resolve(net.nr.emit('state',net.st)).catch(e=>{if(e&&e.code==='not_permitted')netMsg('수를 보낼 권한이 없어요. 공유 메뉴에서 참여자 이상으로 초대받아야 해요.')})}
 function scoreNet(){
   const e=game.end(st);
-  if(e&&e.w>=0&&!net.scored.has(net.st.g)){net.scored.add(net.st.g);const mc=myColor();if(mc>=0)net.score[mc===e.w?'me':'op']++}
+  if(e&&e.w>=0&&!net.scored.has(net.st.g)){net.scored.add(net.st.g);const mc=myColor();if(mc>=0)net.score[mc===e.w?'me':'op']+=ptsOf(e)}
 }
 function applyNet(){hist=net.st.m.slice();st=replay(hist);scoreNet();refresh()}
 function fixSeats(){
@@ -333,7 +357,8 @@ function ui(){
   if(!st)return;
   const on=mode==='online',t=game.turn(st),N=game.names,mc=myColor(),e=game.end(st);
   chip($('tChip'),e&&e.w>=0?e.w:t);
-  const who=i=>mode==='ai'?(i===human?'나':'컴퓨터'):on&&mc>=0?(i===mc?'나':'상대'):N[i];
+  const CPU=game.cpuName||'컴퓨터';
+  const who=i=>mode==='ai'?(i===human?'나':CPU):on&&mc>=0?(i===mc?'나':'상대'):N[i];
   let tt,msg,win=false;
   if(on&&(!net||!net.st)){tt='온라인 대전';msg=net?'방장에게 연결하는 중…':'방을 만들거나 코드로 입장하세요.'}
   else if(e){
@@ -341,33 +366,46 @@ function ui(){
     else{tt=(mode==='pvp'||(on&&mc<0)?N[e.w]:who(e.w))+' 승리!';win=true;
       msg=e.why+'. '+(mode==='ai'?(e.w===human?'축하합니다!':'다시 도전해 보세요.'):on&&mc>=0?(e.w===mc?'축하합니다!':'새 게임으로 다시 붙어 보세요.'):'')}
   }else{
-    tt=N[t]+' 차례'+(mode==='ai'||(on&&mc>=0)?' · '+who(t):'');
-    msg=thinking?'컴퓨터가 생각하는 중…':(st.n!==undefined?st.n:hist.length)?(st.n!==undefined?st.n:hist.length)+'수째':(game.startHint?game.startHint(st):'첫 수를 두세요.');
+    tt=game.turnLabel?game.turnLabel(st,t,mc):N[t]+' 차례'+(mode==='ai'||(on&&mc>=0)?' · '+who(t):'');
+    const nn=st.n!==undefined?st.n:hist.length;
+    msg=thinking?(game.solo?'':CPU+(game.cpuName?'가 카드를 펼치는 중…':'가 생각하는 중…')):nn?(game.noCount?'':nn+'수째'):(game.startHint?game.startHint(st):'첫 수를 두세요.');
     if(on){
       if(mc<0)msg='관전 중이에요.';
       else if(!net.st.w||!present(net.st[mc===0?'w':'b']))msg='상대를 기다리는 중…';
       else if(t!==mc)msg='상대가 두는 중…';
       else msg='내 차례예요.';
     }
-    const n=game.note?game.note(st):'';if(n)msg=n+' · '+msg;
+    const n=game.note?game.note(st):'';if(n)msg=msg?n+' · '+msg:n;
   }
   if(e&&game.note){const n=game.note(st);if(n&&!e.why.includes(n.split(' · ')[0]))msg=n+' · '+msg}
   $('tText').textContent=tt;$('msg').textContent=msg;$('msg').className='msg'+(win?' win':'');
   if(on&&net&&mc>=0){chip($('c0'),mc);chip($('c1'),1-mc);$('n0').textContent='나';$('n1').textContent='상대';$('s0').textContent=net.score.me;$('s1').textContent=net.score.op}
-  else if(mode==='ai'){chip($('c0'),human);chip($('c1'),1-human);$('n0').textContent='나';$('n1').textContent='컴퓨터';$('s0').textContent=aiSc()[0];$('s1').textContent=aiSc()[1]}
+  else if(mode==='ai'){chip($('c0'),human);chip($('c1'),1-human);$('n0').textContent='나';$('n1').textContent=CPU;$('s0').textContent=aiSc()[0];$('s1').textContent=aiSc()[1]}
   else{chip($('c0'),0);chip($('c1'),1);$('n0').textContent=N[0];$('n1').textContent=N[1];
     $('s0').textContent=on?'–':sc()[0];$('s1').textContent=on?'–':sc()[1]}
-  $('undo').style.display=on?'none':'';$('reset').style.gridColumn=on?'1 / -1':'';
-  $('reset').disabled=on&&mc<0;
+  const noU=on||game.noUndo;$('undo').style.display=noU?'none':'';$('reset').style.gridColumn=noU?'1 / -1':'';
+  document.body.classList.toggle('solo',!!game.solo);
+  for(const b of $('modeSeg').children)b.disabled=!!game.solo&&b.dataset.v!=='ai';
+  $('reset').disabled=(on&&mc<0)||(usesW()&&cmt>0&&!e);$('reset').title=$('reset').disabled&&!on?'칩을 건 판이 끝나면 새로 시작할 수 있어요':'';
   $('undo').disabled=thinking||!hist.length||(mode==='ai'&&!replayHasHuman());
   $('aiOpts').style.display=mode==='ai'?'':'none';
+  $('chartBtn').style.display=game.chart?'':'none';$('chartBtn').textContent=game.chart?'📜 '+(game.chart.btn||'족보 보기'):'';
+  const hasBet=!!game.exposure;$('betOpts').style.display=hasBet?'':'none';
+  if(hasBet){for(const b of $('betSeg').children){b.setAttribute('aria-pressed',+b.dataset.v===betTier)}
+    $('walletShow').textContent=fmt(getW())+'칩'+(cmt?' (걸린 칩 '+fmt(cmt)+')':'');
+    $('walletNote').textContent=mode==='ai'?'블랙잭·바카라·섯다·슬롯 등 칩 게임이 함께 쓰는 지갑이에요.':'둘이서·온라인에서는 지갑 칩이 오가지 않아요.';
+    $('refill').style.display=mode==='ai'&&getW()<10&&!cmt?'':'none'}
   $('onOpts').style.display=on?'':'none';
   $('lobby').style.display=on&&!net?'':'none';$('inRoom').style.display=on&&net?'':'none';
   $('side0').textContent=N[0]+' (먼저)';$('side1').textContent=N[1]+' (나중)';
   // 게임별 추가 버튼
-  $('extra').textContent='';$('extraBelow').textContent='';const exl=(typeof game.extra==='function'?game.extra(st):game.extra)||[];document.body.classList.toggle('hasBelow',exl.length>0);
+  $('extra').textContent='';$('extraBelow').textContent='';const nxt=!!(e&&game.next&&!(on&&mc<0));const exl=(nxt?game.next(st):(typeof game.extra==='function'?game.extra(st):game.extra))||[];document.body.classList.toggle('hasBelow',exl.length>0);
   const ex=$('extraBelow');
-  for(const x of exl){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;b.disabled=!canMove()||!legalNow.includes(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move))doMove(x.move)};ex.appendChild(b)}
+  for(const x of exl){const b=document.createElement('button');b.className='btn'+(x.main?' main':'');b.textContent=x.label;
+    if(nxt){b.disabled=!afford(x.move,true);b.onclick=()=>{if(!afford(x.move,true))return;reset();if(canMove()&&legalNow.includes(x.move))doMove(x.move)}}
+    else{b.disabled=!canMove()||!legalNow.includes(x.move)||!afford(x.move);b.onclick=()=>{if(canMove()&&legalNow.includes(x.move)&&afford(x.move))doMove(x.move)}}
+    if(b.disabled&&usesW()&&!afford(x.move,nxt))b.title='칩이 모자라요';
+    ex.appendChild(b)}
   if(on&&net){
     $('codeOut').textContent=net.code.toUpperCase();
     const w=$('who');w.textContent='';
@@ -387,6 +425,8 @@ function selectGame(id){
   const g=GAMES.find(x=>x.id===id)||GAMES[0];
   if(net)leaveRoom(true);
   cancelAI();hidePromo();
+  if(g.solo){if(mode!=='ai'){mode='ai';if(typeof lobbyStop==='function')lobbyStop()}if(soloHuman===null){soloHuman=human;human=0}}
+  else if(soloHuman!==null){human=soloHuman;soloHuman=null}
   game=g;hover=-1;
   for(const a of $('tabs').children)a.setAttribute('aria-current',a.dataset.id===g.id?'page':'false');
   $('blurb').textContent=g.blurb;
@@ -394,7 +434,7 @@ function selectGame(id){
   box.style.setProperty('--ar',g.aspect);
   document.title=g.name+' · 보드게임 모음';
   if(mode==='online')netMsg('');
-  hist=[];st=g.init();refresh();layout();maybeAI();
+  cmt=0;hist=[];st=g.init();refresh();layout();maybeAI();
   if(typeof LB!=='undefined'&&LB){lbPing();lbRender()}
 }
 $('tabs').innerHTML=GAMES.map(g=>`<a href="#${g.id}" data-id="${g.id}">${g.name}</a>`).join('');
@@ -526,10 +566,37 @@ $('reqNo').addEventListener('click',()=>lbAnswer(false));
 $('outCancel').addEventListener('click',()=>{if(!LB||!LB.pout)return;const o=LB.pout;clearTimeout(o.timer);LB.pout=null;LB.bus.pub({k:'cancel',id:LB.id,to:o.to,rid:o.rid});$('outBox').style.display='none';lbRender()});
 $('nickBtn').addEventListener('click',()=>openLogin());
 $('meBtn').addEventListener('click',()=>openLogin());
+// ---- 족보 보기 ----
+function chip2(tok){const sp=document.createElement('span');
+  if(tok[0]==='h'){const m=parseInt(tok.slice(1)),k=tok.slice(-1);sp.className='hw'+(k==='g'?' g':'');sp.textContent=m;const sm=document.createElement('small');sm.textContent=k==='g'?'光':k==='y'?'열끗':'';sp.appendChild(sm)}
+  else if(tok[0]==='t'){const v=tok.slice(1);sp.className='tc'+(/[♥♦]/.test(v)?' r':'');sp.textContent=v}
+  else{const i=document.createElement('i');i.textContent=tok;return i}
+  return sp}
+function exLine(toks,el){for(const x of toks)el.appendChild(chip2(x))}
+function openChart(){
+  const c=game.chart;if(!c)return;
+  $('chartT').textContent=c.title;$('chartNote').textContent=c.note||'';
+  let mine='';try{if(st&&game.myHand){const me=myColor();mine=game.myHand(st,me>=0?me:0)||''}}catch(e){}
+  const ol=$('chartList');ol.textContent='';
+  for(const r of c.rows){const li=document.createElement('li');if(mine&&r.names.includes(mine))li.className='me';
+    const b=document.createElement('b');b.textContent=r.n;const ex=document.createElement('span');ex.className='ex';exLine(r.ex,ex);
+    if(r.d){const i=document.createElement('i');i.textContent=' '+r.d;ex.appendChild(i)}li.append(b,ex);ol.appendChild(li)}
+  const sp=$('chartSp');sp.textContent='';
+  if(c.special&&c.special.length){const box=document.createElement('div');box.className='jsp';const h=document.createElement('h3');h.textContent=c.spTitle||'특수 패';box.appendChild(h);
+    for(const r of c.special){const p=document.createElement('p');const b=document.createElement('b');b.textContent=r.n;p.appendChild(b);exLine(r.ex,p);const i=document.createElement('i');i.textContent=r.d;p.appendChild(i);if(mine&&r.names&&r.names.includes(mine))p.style.color='#ffd36a';box.appendChild(p)}
+    sp.appendChild(box)}
+  $('chart').hidden=false;$('chartClose').focus();
+}
+$('chartBtn').addEventListener('click',openChart);
+$('chartClose').addEventListener('click',()=>{$('chart').hidden=true});
+$('chart').addEventListener('click',e=>{if(e.target.id==='chart')$('chart').hidden=true});
+$('chart').addEventListener('keydown',e=>{if(e.key==='Escape')$('chart').hidden=true});
+$('betSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;betTier=+b.dataset.v;G.betTier=betTier;save();ui()});
+$('refill').addEventListener('click',()=>{if(getW()<10&&!cmt){setW(WSTART);ui()}});
 // 로그인 창: 이 기기 안에서만 쓰는 가벼운 잠금(진짜 보안 아님)
 const pinHash=(name,pin)=>{let h=2166136261;for(const c of name+':'+pin+':bg'){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return h.toString(36)};
 let pinFor=null,delFor=null;
-function meUI(){$('meBtn').textContent=PROF.cur?'👤 '+PROF.cur:'👤 로그인';$('nickShow').textContent=lbName()}
+function meUI(){$('meBtn').textContent=(PROF.cur?'👤 '+PROF.cur:'👤 로그인')+' · 💰 '+fmt(getW());if(st)ui();$('nickShow').textContent=lbName()}
 function afterLogin(){meUI();if(LB){lbPing();lbRender()}ui()}
 function loginAs(name){PROF.cur=name;scores=PROF.list[name].scores;saveProf();$('login').hidden=true;pinFor=delFor=null;afterLogin()}
 function renderProfs(){

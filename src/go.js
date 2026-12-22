@@ -163,7 +163,7 @@ GAMES.push({
     // 몬테카를로: 상위 후보들에 플레이아웃을 나눠 주고 승률이 높은 수
     const top=cand.filter(c=>c[1]>-10).slice(0,N<12?30:N<15?24:18);
     if(!top.length)return -1;
-    const ms=level==='max'?3000:1000,t0=Date.now(),stats=top.map(()=>[0,0]);let total=0;
+    const ms=level==='god'?4500:level==='max'?3000:1000,t0=Date.now(),stats=top.map(()=>[0,0]);let total=0;
     const after=top.map(([i])=>tryPlace(s,i).b);
     while(Date.now()-t0<ms){
       let bi=0,bu=-1;
