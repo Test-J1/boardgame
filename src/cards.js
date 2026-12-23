@@ -253,6 +253,8 @@ function sdPlay(s0,m){
   if(m===DDA){s.put[t]+=owe*2;s.raises++;s.t=1-t;return s}
   return s;
 }
+// 상대(사람)의 남은 칩으로 받을 수 없을 만큼은 컴퓨터가 올리지 않음: 대신 콜·체크
+const capRaise=(play,call,check)=>(s,m,left)=>{const t=s.t,ns=play(s,m);if(ns.put[t]-ns.put[1-t]<=left)return m;return s.put[1-t]>s.put[t]?call:check};
 let SD_DEALS=null;
 function sdMoves(s){
   if(!s.dealt)return SD_DEALS||(SD_DEALS=[...Array(10000).keys()].map(i=>DEAL+i));if(s.done)return [];
@@ -272,7 +274,7 @@ function equity(mine){
 }
 GAMES.push({
   id:'seotda',name:'섯다',blurb:'화투 두 장으로 족보를 겨루는 섯다. 베팅으로 상대를 접게 만들 수도 있어요. 칩은 놀이용 점수예요.',
-  rules:['화투 1~10월 20장을 씁니다. 둘 다 기본 칩(걸 칩에서 고름)을 내고 두 장씩 받습니다. 선이 먼저 베팅합니다.','베팅: 체크(걸지 않고 넘김), 하프(판돈 절반만큼 올림), 따당(상대가 올린 만큼 두 배로), 콜(받기), 다이(포기). 올리기는 한 판에 4번까지입니다.','족보(높은 순): 38광땡 > 13·18광땡 > 장땡(10땡)~1땡 > 알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6) > 갑오(9끗)~1끗 > 망통(0끗).','암행어사(4·7 열끗)는 13·18광땡을 잡고, 땡잡이(3광·7 열끗)는 1~9땡을 잡습니다. 그 밖에는 각각 1끗, 망통입니다.','구사(4·9)는 상대가 알리 이하면, 멍텅구리구사(4·9 열끗)는 상대가 9땡 이하면 재경기(비김)입니다.','이기면 상대가 낸 칩을 가져옵니다. 점수판에는 딴 칩이 쌓입니다.'],
+  rules:['화투 1~10월 20장을 씁니다. 둘 다 기본 칩(걸 칩에서 고름)을 내고 두 장씩 받습니다. 선이 먼저 베팅합니다.','베팅: 체크(걸지 않고 넘김), 하프(판돈 절반만큼 올림), 따당(상대가 올린 만큼 두 배로), 콜(받기), 다이(포기). 올리기는 한 판에 4번까지입니다.','족보(높은 순): 38광땡 > 13·18광땡 > 장땡(10땡)~1땡 > 알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6) > 갑오(9끗)~1끗 > 망통(0끗).','암행어사(4·7 열끗)는 13·18광땡을 잡고, 땡잡이(3광·7 열끗)는 1~9땡을 잡습니다. 그 밖에는 각각 1끗, 망통입니다.','구사(4·9)는 상대가 알리 이하면, 멍텅구리구사(4·9 열끗)는 상대가 9땡 이하면 재경기(비김)입니다.','이기면 상대가 낸 칩을 가져옵니다. 점수판에는 딴 칩이 쌓입니다.','컴퓨터는 내 남은 칩으로 받을 수 있는 만큼만 올립니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:700,
   chart:{title:'섯다 족보',note:'위에서부터 높은 순서예요. 노란 줄이 지금 내 패예요.',
     rows:[
@@ -299,7 +301,7 @@ GAMES.push({
   init:()=>({dealt:false,ante:10,h:[[],[]],t:0,put:[0,0],act:[0,0],raises:0,checked:false,fold:-1,done:false,n:0,last:0}),
   turn:s=>s.t,moves:sdMoves,play:sdPlay,
   end(s){if(!s.done)return null;const o=sdOutcome(s),N=['선','후'];
-    if(o.how==='fold')return {w:o.w,pts:s.put[1-o.w],why:`${N[1-o.w]}이 다이`};
+    if(o.how==='fold')return {w:o.w,pts:s.put[1-o.w],why:`${N[1-o.w]}${o.w?'이':'가'} 다이`};
     const sh=`${o.A.n} 대 ${o.B.n}`;
     if(o.w===-2)return {w:-1,why:sh+' · 구사 재경기, 칩을 돌려받아요'};
     if(o.w===-1)return {w:-1,why:sh+' · 같은 족보라 비겼어요'};
@@ -314,7 +316,7 @@ GAMES.push({
       :[{label:`콜 (${owe}칩)`,move:CALL,main:true},{label:'하프',move:HALF},{label:`따당 (${owe*2}칩)`,move:DDA},{label:'다이',move:DIE}];
   },
   next:()=>[{label:'다음 판 (기본 '+TIERS[tier()]+'칩)',move:tierDeal(2500),main:true}],
-  exposure:(s,me)=>s.dealt?s.put[me]:0,
+  exposure:(s,me)=>s.dealt?s.put[me]:0,secret:true,capAI:capRaise(sdPlay,CALL,CHECK),
   tap:()=>null,hit:()=>-1,
   ai(s,level){
     if(!s.dealt)return tierDeal(2500);
@@ -347,7 +349,7 @@ GAMES.push({
       if(show(i)){const j=jokbo(...cs);pill(ctx,j.n,W/2+cw*1.6,y+ch/2,Math.max(13,W*.034),'rgba(0,0,0,.45)','#fff')}};
     hw(op,H*.05);hw(me,H*.95-ch);
     pill(ctx,'판돈 '+(s.put[0]+s.put[1])+'칩',W/2,H*.5,W*.036,'rgba(0,0,0,.35)','#ffe9aa');
-    if(s.fold>=0)txt(ctx,(v.me>=0?(s.fold===v.me?'내가':'상대가'):N[s.fold]+'이')+' 다이했어요',W/2,H*.585,W*.03,'#fff');
+    if(s.fold>=0)txt(ctx,(v.me>=0?(s.fold===v.me?'내가':'상대가'):N[s.fold]+(s.fold?'가':'이'))+' 다이했어요',W/2,H*.585,W*.03,'#fff');
   }
 });
 // 화투 한 장

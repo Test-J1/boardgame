@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>보드게임 모음</title>
-<meta name="claude:search" content="오목, 장기, 체스, 바둑, 오델로, 사목을 한 곳에서 즐기는 보드게임 모음입니다. 게임마다 컴퓨터와 대결하거나, 한 화면에서 둘이 번갈아 두거나, 방 코드로 다른 사람과 온라인 대국을 할 수 있습니다. 녹색 펠트 위 나무 판과 돌, 말을 그린 화면이며 무르기와 승리 기록을 지원합니다. Board games, gomoku, janggi, chess, go, reversi, connect four.">
+<meta name="claude:search" content="오목, 장기, 체스, 바둑, 오델로, 사목, 체커, 점과 상자, 만칼라, 모리스, 타일 러미와 블랙잭, 바카라, 섯다, 777 슬롯, 하이로우, 홀덤, 원카드를 한 곳에서 즐기는 게임 모음입니다. 컴퓨터와 대결하거나, 한 화면에서 둘이 하거나, 방 코드로 온라인 대국을 할 수 있습니다. 칩은 놀이용 점수입니다. Board games and card games, gomoku, janggi, chess, go, reversi, connect four, blackjack, holdem.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700&text=%E6%A5%9A%E6%BC%A2%E5%A3%AB%E8%BB%8A%E5%8C%85%E9%A6%AC%E8%B1%A1%E5%8D%92%E5%85%B5&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@ LAYOUT: 위에 게임 탭 한 줄, 판이 주인공, 옆(좁으면 아래)에 �
 :root{color-scheme:light dark;--bg:light-dark(#1f4a3f,#0f201c);--felt2:light-dark(#255749,#142a25);--ink:#f3efe4;--mute:light-dark(#c9d8cf,#9fb3aa);--wood:#dcae63;--acc:#e5533d;--panel:light-dark(rgba(0,0,0,.18),rgba(0,0,0,.3))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 30% 20%,var(--felt2),var(--bg) 70%);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;word-break:keep-all;overflow-wrap:anywhere;min-height:100vh;background:radial-gradient(ellipse at 30% 20%,var(--felt2),var(--bg) 70%);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip}
 header{max-width:1180px;margin:0 auto;padding:clamp(14px,2.4vw,28px) max(4vw,12px) 0;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 h1{font:400 clamp(30px,4.4vw,42px)/1.05 "Do Hyeon",sans-serif;margin:0}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;padding:4px;background:rgba(0,0,0,.22);border-radius:12px;scrollbar-width:none}
@@ -27,12 +27,13 @@ h1{font:400 clamp(30px,4.4vw,42px)/1.05 "Do Hyeon",sans-serif;margin:0}
 .tabs a[aria-current=page]{background:var(--wood);color:#2a1c0a}
 .tabs a:focus-visible{outline:3px solid #ffd27a}
 .wrap{max-width:1180px;margin:0 auto;padding:clamp(12px,2vw,24px) max(4vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(16px,3vw,36px);align-items:start}
+/* 판 크기: 판 위쪽 높이와 아래 버튼 줄(--used, core.js가 잼)을 빼고 화면에 다 들어오게 */
+main{--bcap:760px;--bw:min(var(--bcap),max(340px,calc((100vh - var(--used,170px)) * var(--ar,1))))}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
-.below{display:none;gap:10px;width:100%;max-width:min(760px,calc((100vh - 240px) * var(--ar,1)));margin:14px auto 0}
+.below{display:none;gap:10px;width:100%;max-width:var(--bw);margin:14px auto 0}
 .hasBelow .below{display:flex}
-.hasBelow .boardBox{max-width:min(760px,calc((100vh - 240px) * var(--ar,1)))}
-.below .btn{flex:1;min-height:50px;font-size:18px}
-.boardBox{position:relative;width:100%;max-width:min(760px,calc((100vh - 170px) * var(--ar,1)));aspect-ratio:var(--ar,1);margin:0 auto;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 22px 40px rgba(0,0,0,.45),0 6px 12px rgba(0,0,0,.3)}
+.below .btn{flex:1;min-height:50px;font-size:18px;line-height:1.15;padding:4px 4px;overflow-wrap:normal}
+.boardBox{position:relative;width:100%;max-width:var(--bw);aspect-ratio:var(--ar,1);margin:0 auto;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.35),0 22px 40px rgba(0,0,0,.45),0 6px 12px rgba(0,0,0,.3)}
 canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;cursor:pointer;touch-action:manipulation}
 .panel{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:20px}
 .turn{display:flex;align-items:center;gap:14px;font:400 26px/1.1 "Do Hyeon",sans-serif;margin-bottom:6px}
@@ -41,8 +42,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;curso
 .msg{color:var(--mute);min-height:1.55em;margin:0 0 16px;font-size:15px}
 .msg.win{color:#ffd27a}
 .score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-.score div{background:rgba(255,255,255,.06);border-radius:10px;padding:10px 8px;display:flex;align-items:center;gap:6px;min-width:0}
-.score b{font:400 clamp(17px,2vw,26px)/1 "Do Hyeon",sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;margin-left:auto;font-variant-numeric:tabular-nums}
+.score div{flex-wrap:wrap;background:rgba(255,255,255,.06);border-radius:10px;padding:10px 8px;display:flex;align-items:center;gap:6px;min-width:0}
+.score b{font:400 clamp(17px,2vw,26px)/1 "Do Hyeon",sans-serif;margin-left:auto;font-variant-numeric:tabular-nums}
 .score small{font-size:13px;flex:none;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 label.l{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.25);border-radius:10px;padding:4px;margin-bottom:14px;gap:4px}
@@ -56,6 +57,10 @@ label.l{display:block;font-size:13px;color:var(--mute);margin:0 0 6px}
 #extra .btn{width:100%;margin-top:10px}
 #extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0 8px}
 #promo{position:absolute;inset:auto 0 0 0;margin:auto;top:0;width:min(280px,80%);height:max-content;background:#1b3a32;border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;box-shadow:0 20px 40px rgba(0,0,0,.5);z-index:2}
+#cover{position:absolute;inset:0;z-index:3;border-radius:10px;background:#17382f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+#cover p{margin:0;font:400 clamp(22px,4vw,32px)/1.2 "Do Hyeon",sans-serif}
+#cover small{color:var(--mute);font-size:14px}
+#cover .btn{min-width:160px}
 #promo p{grid-column:1/-1;margin:0 0 4px;font:400 20px "Do Hyeon",sans-serif;text-align:center}
 #promo .btn:last-child{grid-column:1/-1;background:none;border:1px solid rgba(255,255,255,.2)}
 button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
@@ -63,6 +68,7 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .row input{flex:1;min-height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:var(--ink);font:400 20px "Do Hyeon",sans-serif;letter-spacing:.2em;text-transform:uppercase;padding:0 12px;text-align:center}
 .row input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .row .btn{padding:0 16px}
+header .tabs{order:3;width:100%}
 .mebtn{margin-left:auto;font:400 16px/1 "Do Hyeon",sans-serif;color:var(--ink);background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:10px 16px;cursor:pointer;min-height:40px}
 .mebtn:hover{background:rgba(0,0,0,.35)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(5,15,12,.72);display:grid;place-items:center;padding:16px}
@@ -121,8 +127,8 @@ button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .rules{margin-top:18px;font-size:14px;color:var(--mute)}
 .rules summary{cursor:pointer;color:var(--ink)}
 .rules ul{padding-left:18px;margin:8px 0 0}
-@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.boardBox{max-width:min(640px,calc((100vh - 150px) * var(--ar,1)))}}
-@media(max-width:600px){.panel{padding:16px}.turn{font-size:22px}header{gap:10px}.tabs{width:100%;flex-wrap:wrap;justify-content:center;gap:4px}.tabs a{padding:9px 11px;font-size:17px;min-height:36px}}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}main{--bcap:640px}}
+@media(max-width:600px){.panel{padding:16px}.turn{font-size:22px}header{gap:10px}.tabs{width:100%;flex-wrap:wrap;justify-content:center;gap:4px}.tabs a{padding:9px 10px;font-size:16.5px;min-height:36px}.below{gap:6px}.below .btn{font-size:16px;padding:4px 2px}}
 </style>
 </head>
 <body>

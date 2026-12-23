@@ -19,11 +19,16 @@ function evalB(b,me){
   return s+(legal(b,me).length-legal(b,1-me).length)*3;
 }
 function apply(b,i,t){const nb=b.slice();nb[i]=t;for(const f of flips(b,i,t))nb[f]=t;return nb}
+let STOPAT=0,NODES=0,HALT=false;   // 시간 제한: 넘기면 HALT를 켜고 그 깊이 결과는 버림
 function nega(b,t,d,a,be){
+  if((++NODES&255)===0&&Date.now()>STOPAT)HALT=true;
+  if(HALT)return 0;
   const ms=legal(b,t);
   if(!ms.length){const op=legal(b,1-t);if(!op.length){const df=count(b,t)-count(b,1-t);return df*1000}return -nega(b,1-t,d,-be,-a)}
   if(d===0)return evalB(b,t);
-  ms.sort((x,y)=>W8[y]-W8[x]);
+  // 깊은 곳에서는 상대가 둘 곳이 적은 수부터 봐서 빨리 줄임
+  if(d>=5&&ms.length>1){const k={};for(const m of ms)k[m]=legal(apply(b,m,t),1-t).length*8-W8[m]*.2;ms.sort((x,y)=>k[x]-k[y])}
+  else ms.sort((x,y)=>W8[y]-W8[x]);
   let best=-1e9;
   for(const m of ms){const v=-nega(apply(b,m,t),1-t,d-1,-be,-a);if(v>best)best=v;if(v>a)a=v;if(a>=be)break}
   return best;
@@ -62,13 +67,14 @@ GAMES.push({
     if(level==='easy')return ms.slice().sort((a,b)=>W8[b]-W8[a]+(Math.random()-.5)*60)[0];
     const t0=Date.now(),lim=level==='god'?4000:level==='max'?2500:900,empties=s.b.filter(v=>v<0).length;
     const exact=empties<=(level==='god'?14:level==='max'?12:9);
-    let best=ms[0];
-    for(let d=exact?empties:2;d<=(exact?empties:30);d+=2){
-      let bv=-1e9,cur=ms[0];const order=ms.slice().sort((x,y)=>(x===best?-1:y===best?1:W8[y]-W8[x]));
-      for(const m of order){const v=-nega(apply(s.b,m,s.t),1-s.t,d-1,-1e9,-bv);if(v>bv){bv=v;cur=m}}
-      best=cur;
-      if(exact||Date.now()-t0>lim*.12)break;
-    }
+    let best=ms[0];if(ms.length===1)return best;
+    NODES=0;HALT=false;STOPAT=t0+lim;
+    const root=d=>{let bv=-1e9,cur=null;const order=ms.slice().sort((x,y)=>(x===best?-1:y===best?1:W8[y]-W8[x]));
+      for(const m of order){const v=-nega(apply(s.b,m,s.t),1-s.t,d-1,-1e9,-bv);if(HALT)return false;if(v>bv){bv=v;cur=m}}
+      best=cur;return true};
+    // 끝판이면 얕게 먼저 보고(시간이 모자랄 때 쓸 수) 끝까지 계산
+    if(exact){for(let d=2;d<=Math.min(6,empties);d+=2)if(!root(d))return best;root(empties);return best}
+    for(let d=2;d<=30;d+=2){if(!root(d)||Date.now()-t0>lim*.4)break}
     return best;
   }
 });

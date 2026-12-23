@@ -75,7 +75,7 @@ let SLOT_STOPS=[...Array(RL).keys()].map(i=>STOP+i);
 const HI=-1,LO=-2,CASH=-3,HL_DRAW=80000;
 const hr=c=>rk(c)+1;  // A=1 … K=13
 const pHi=r=>(14-r)/13,pLo=r=>r/13;   // 같은 숫자도 맞힌 것으로
-const step=p=>Math.floor(97/p)/100;    // 3% 하우스 몫
+const step=p=>Math.max(100,Math.floor(97/p))/100;    // 3% 하우스 몫(반드시 맞는 선택은 배수 그대로)
 GAMES.push({
   id:'hilo',name:'하이로우',blurb:'다음 카드가 지금보다 높을지 낮을지 맞히며 배수를 키우는 카드 놀이. 칩 지갑과 이어져 있어요.',
   rules:['걸 칩을 고르고 시작하면 카드 한 장이 펼쳐집니다. A가 가장 낮고 K가 가장 높습니다.','다음 카드가 같거나 높을지(하이), 같거나 낮을지(로우) 고릅니다. 맞히면 확률에 맞춰 배수가 커지고, 틀리면 건 칩을 잃습니다.','한 번 이상 맞힌 뒤에는 언제든 "그만하고 받기"로 건 칩 × 배수를 받을 수 있습니다. 10번 연속 맞히면 자동으로 받습니다.','카드는 매번 새 덱에서 뽑는 것과 같습니다. 배수에는 3%의 하우스 몫이 들어 있어요.'],
@@ -167,7 +167,7 @@ function hdEquity(hole,board,N){
 }
 GAMES.push({
   id:'holdem',name:'홀덤',blurb:'리밋 텍사스 홀덤 1:1. 내 카드 2장과 공용 카드 5장으로 가장 좋은 패를 만듭니다. 칩 지갑과 이어져 있어요.',
-  rules:['국제 표준 리밋 텍사스 홀덤(헤즈업)입니다. 선(딜러)이 스몰 블라인드, 후가 빅 블라인드를 냅니다. 빅 블라인드는 걸 칩만큼, 스몰은 그 절반.','각자 카드 2장을 받고, 프리플롭 → 플롭(공용 3장) → 턴(1장) → 리버(1장) 순서로 베팅합니다. 프리플롭은 선이, 그 뒤로는 후가 먼저 합니다.','리밋 방식: 체크·콜, 레이즈, 폴드(포기). 레이즈 금액은 정해져 있어요(프리플롭·플롭은 빅 블라인드만큼, 턴·리버는 두 배). 한 단계에 베팅·레이즈는 4번까지.','패 순위: 스트레이트 플러시 > 포카드 > 풀하우스 > 플러시 > 스트레이트 > 트리플 > 투 페어 > 원 페어 > 하이카드. 7장 중 가장 좋은 5장으로 겨룹니다.','이기면 상대가 낸 칩을 가져옵니다. 컴퓨터는 내 카드를 보지 않고 확률로 판단합니다.'],
+  rules:['국제 표준 리밋 텍사스 홀덤(헤즈업)입니다. 선(딜러)이 스몰 블라인드, 후가 빅 블라인드를 냅니다. 빅 블라인드는 걸 칩만큼, 스몰은 그 절반.','각자 카드 2장을 받고, 프리플롭 → 플롭(공용 3장) → 턴(1장) → 리버(1장) 순서로 베팅합니다. 프리플롭은 선이, 그 뒤로는 후가 먼저 합니다.','리밋 방식: 체크·콜, 레이즈, 폴드(포기). 레이즈 금액은 정해져 있어요(프리플롭·플롭은 빅 블라인드만큼, 턴·리버는 두 배). 한 단계에 베팅·레이즈는 4번까지.','패 순위: 스트레이트 플러시 > 포카드 > 풀하우스 > 플러시 > 스트레이트 > 트리플 > 투 페어 > 원 페어 > 하이카드. 7장 중 가장 좋은 5장으로 겨룹니다.','이기면 상대가 낸 칩을 가져옵니다. 컴퓨터는 내 카드를 보지 않고 확률로 판단하고, 내 남은 칩으로 받을 수 있는 만큼만 올립니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:650,
   chart:{title:'홀덤 족보',note:'위에서부터 높은 순서예요. 내 카드 2장 + 공용 카드 5장 중 가장 좋은 5장으로 겨뤄요. 노란 줄이 지금 내 패예요.',
     rows:[
@@ -187,7 +187,7 @@ GAMES.push({
   init:()=>({dealt:false,bb:10,hole:[[],[]],board:[],put:[0,0],t:0,street:0,acted:[false,false],act:[0,0],raises:0,fold:-1,done:false,n:0}),
   turn:s=>s.t,moves:hdMoves,play:hdPlay,
   end(s){if(!s.done)return null;const N=['선','후'];
-    if(s.fold>=0)return {w:1-s.fold,pts:s.put[s.fold],why:N[s.fold]+'이 폴드'};
+    if(s.fold>=0)return {w:1-s.fold,pts:s.put[s.fold],why:N[s.fold]+(s.fold?'가':'이')+' 폴드'};
     const a=eval7([...s.hole[0],...s.board]),b=eval7([...s.hole[1],...s.board]);const sh=HCAT[catOf(a)]+' 대 '+HCAT[catOf(b)];
     if(a===b)return {w:-1,why:sh+' · 비겼어요(판돈 나눔)'};const w=a>b?0:1;return {w,pts:s.put[1-w],why:sh}},
   turnLabel(s,t){if(!s.dealt)return '카드를 돌려 시작';return ['선','후'][t]+' 차례 · '+['프리플롭','플롭','턴','리버'][Math.min(3,s.street)]},
@@ -200,7 +200,7 @@ GAMES.push({
     return [owe?{label:`콜 (${owe}칩)`,move:CALL,main:true}:{label:'체크',move:CHECK,main:true},{label:(owe?'레이즈':'베팅')+` (+${ra}칩)`,move:RAISE_H},{label:'폴드',move:FOLD}];
   },
   next:()=>[{label:`다음 판 (블라인드 ${TIERS[tier()]/2}/${TIERS[tier()]})`,move:tierDeal(2500),main:true}],
-  exposure:(s,me)=>s.dealt?s.put[me]:0,
+  exposure:(s,me)=>s.dealt?s.put[me]:0,stake:s=>s.dealt?s.bb:0,secret:true,capAI:capRaise(hdPlay,CALL,CHECK),
   tap:()=>null,hit:()=>-1,
   ai(s,level){
     if(!s.dealt)return tierDeal(2500);
@@ -297,6 +297,7 @@ GAMES.push({
       {n:'2',ex:['t2♠','t2♥'],d:'2장 공격',names:[]},
       {n:'J · Q · K',ex:['tJ♠','tQ♥','tK♦'],d:'한 번 더 내기 (둘이 할 때)',names:[]},
       {n:'7',ex:['t7♣'],d:'다음 무늬를 내가 정함',names:[]}]},
+  secret:true,
   init:()=>({dealt:false,hands:[[],[]],deck:[],pile:[],top:-1,suit:0,pen:0,anyNext:false,t:0,done:false,win:-1,bust:-1,n:0,last:0}),
   turn:s=>s.t,moves:ocMoves,play:ocPlay,
   end(s){if(!s.done)return null;const N=['선','후'];if(s.bust>=0)return {w:1-s.bust,why:N[s.bust]+' 손패 20장, 파산'};return {w:s.win,why:'손패를 다 털었어요'}},
@@ -319,7 +320,7 @@ GAMES.push({
     const me=v.me>=0?v.me:0,op=1-me,cw=Math.min(W*.085,H*.14),ch=cw*1.42;
     if(!v.canMove)ocPick=-1;
     // 상대 손패(뒷면)
-    const oh=s.hands[op],ostep=Math.min(cw*.45,(W*.8-cw)/Math.max(1,oh.length-1));oh.forEach((c,i)=>card(ctx,W/2-(cw+ostep*(oh.length-1))/2+i*ostep,H*.03,cw*.8,c,s.done));
+    const oh=s.hands[op],ostep=Math.min(cw*.45,(W*.8-cw)/Math.max(1,oh.length-1));oh.forEach((c,i)=>{const x=W/2-(cw+ostep*(oh.length-1))/2+i*ostep;if(s.done)jcard(ctx,x,H*.03,cw*.8,c);else card(ctx,x,H*.03,cw*.8,c,false)});
     txt(ctx,(v.me>=0?'상대':['선','후'][op])+' · '+oh.length+'장',W/2,H*.03+cw*.8*1.42+H*.035,Math.max(12,W*.026),s.t===op&&!s.done?'#ffd36a':'#ffe9aa');
     // 더미와 바닥
     const dx=W*.36,dy=H*.36;back(ctx,dx-cw/2,dy,cw,ch,cw*.09,'#c0392b','#7d1d16');txt(ctx,String(s.deck.length),dx,dy+ch+H*.03,Math.max(11,W*.022),'rgba(255,255,255,.7)');

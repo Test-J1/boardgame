@@ -122,7 +122,8 @@ GAMES.push({
   turn:s=>s.t,
   moves(s){if(s.win||s.n===N*N)return [];const r=[],b=s.b.slice();for(let i=0;i<N*N;i++)if(b[i]<0&&!(s.t===0&&nearStones(b,i,4)&&forbidden(b,i)))r.push(i);return r},
   play(s,m){const b=s.b.slice();b[m]=s.t;return {b,t:1-s.t,n:s.n+1,last:m,win:five(b,m,s.t)}},
-  end(s){if(s.win)return {w:1-s.t,why:'다섯 돌을 이었습니다',line:s.win};if(s.n===N*N)return {w:-1,why:'판이 가득 찼습니다'};return null},
+  end(s){if(s.win)return {w:1-s.t,why:'다섯 돌을 이었습니다',line:s.win};if(s.n===N*N)return {w:-1,why:'판이 가득 찼습니다'};
+    if(s.t===0&&s.n>150&&!this.moves(s).length)return {w:-1,why:'흑이 둘 수 있는 자리가 없어 무승부입니다'};return null},
   hit(px,py,W,H){const g=G.grid(W,H,N,N,.055),p=g.hit(px,py);return p?p.r*N+p.c:-1},
   draw(ctx,W,H,s,v){
     const g=G.grid(W,H,N,N,.055);G.wood(ctx,W,H);
@@ -145,10 +146,10 @@ GAMES.push({
     if(level==='easy'){
       let best=-1,bs=-1;
       for(const i of cands(b,t)){const x=i%N,y=i/N|0;const sc=evalPoint(b,x,y,t)*.6+evalPoint(b,x,y,1-t)*.5+Math.random()*900;if(sc>bs){bs=sc;best=i}}
-      return best;
+      return best<0?this.moves(s)[0]:best;
     }
     const K=level==='god'?12:level==='max'?10:8,maxD=level==='god'?10:level==='max'?8:6,deadline=Date.now()+(level==='god'?4000:level==='max'?2500:1000);
-    const tops=topMoves(b,t,K);
+    const tops=topMoves(b,t,K);if(!tops.length)return this.moves(s)[0];
     for(const [i] of tops){b[i]=t;const w=five(b,i,t);b[i]=-1;if(w)return i}
     let best=tops[0][0];
     for(let d=2;d<=maxD;d+=2){

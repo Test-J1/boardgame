@@ -82,7 +82,8 @@ function search(b,t,d,a,be){
 const SETUPS=[['마상마상',['H','E','H','E']],['상마상마',['E','H','E','H']],['마상상마',['H','E','E','H']],['상마마상',['E','H','H','E']]];
 function points(b){const p=[0,1.5];for(const x of b)if(x&&x[1]!=='K')p[+x[0]]+=VAL[x[1]];return p}
 function bikjang(b){const a=kingSq(b,0),h=kingSq(b,1);if(a<0||h<0||a%C!==h%C)return false;for(let i=Math.min(a,h)+C;i<Math.max(a,h);i+=C)if(b[i])return false;return true}
-const POSV={P:[0,0,0,1,2,3,4,5,6,6]};
+// 빅장이 되었을 때 t가 점수로 이기는지
+const bikWin=(b,t)=>{if(!bikjang(b))return false;const [a,h]=points(b);return (a>h?0:1)===t};
 function evalJ(b){
   let sc=0;
   for(let i=0;i<C*R;i++){const p=b[i];if(!p)continue;const t=+p[0],k=p[1],r=i/C|0,c=i%C;
@@ -111,7 +112,9 @@ function engineJ(s,ms){
     let best=-1e9;
     for(const [m] of mv){
       const cap=b[m%100];if(cap&&cap[1]==='K')return 50000+d;
-      const v=-ab(playB(b,m),1-t,d-1,-be,-a,ply+1);
+      const nb=playB(b,m);
+      // 상대가 점수로 앞선 채 빅장을 부르면 그대로 지므로 피함
+      const v=(ply&1)&&bikWin(nb,t)?20000:-ab(nb,1-t,d-1,-be,-a,ply+1);
       if(stop)return 0;
       if(v>best)best=v;if(v>a)a=v;
       if(a>=be){if(!cap)killers[ply]=[m,k[0]];break}
@@ -120,7 +123,8 @@ function engineJ(s,ms){
     if(best<=-40000){const kq=kingSq(b,t);if(kq>=0&&!attacked(b,kq,1-t))return 0}
     return best===-1e9?0:best;
   }
-  const root=legal(s);if(!root.length)return -1;if(root.length===1)return root[0];
+  let root=legal(s);if(!root.length)return -1;
+  const okB=root.filter(m=>!bikWin(playB(s.b,m),1-s.t));if(okB.length)root=okB;if(root.length===1)return root[0];
   let order=root.slice().sort((x,y)=>(s.b[y%100]?VAL[s.b[y%100][1]]:0)-(s.b[x%100]?VAL[s.b[x%100][1]]:0));
   let bestM=order[0];
   for(let d=1;d<20;d++){

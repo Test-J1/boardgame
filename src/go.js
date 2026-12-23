@@ -85,7 +85,7 @@ GAMES.push({
   id:'go',name:'바둑',blurb:'중국식 규칙(덤 7.5). 판 크기는 첫 수 전에 9·13·19줄 중에서 고릅니다.',
   rules:['흑이 먼저 둡니다. 첫 수 전에 9줄·13줄·19줄 판을 고를 수 있습니다(기본 19줄).','활로가 모두 막힌 돌은 따냅니다. 자충수와, 이전에 나왔던 판 모양을 다시 만드는 수(동형반복)는 둘 수 없습니다.','둘 다 연달아 "한 수 쉬기"를 하면 사석 정리 단계가 됩니다. 죽은 돌을 눌러 표시하고, 둘 다 "계가 확정"을 누르면 끝납니다. 의견이 다르면 "이어 두기"로 돌아갈 수 있습니다.','판 위의 돌과 둘러싼 빈 곳을 세는 면적 계가이며 백에게 덤 7.5집을 줍니다.'],
   names:['흑','백'],chips:['black','white'],aspect:1,input:'place',
-  init(N=19){return {N,b:Array(N*N).fill(-1),t:0,pass:0,cap:[0,0],last:-1,n:0,phase:'play',dead:null,conf:0,ha:0,hb:0,hist:['0:0']}},
+  init(N=19){return {N,b:Array(N*N).fill(-1),t:0,pass:0,cap:[0,0],last:-1,n:0,phase:'play',dead:null,conf:0,seen:[0,0],ha:0,hb:0,hist:['0:0']}},
   turn:s=>s.t,
   moves(s){
     if(s.phase==='done')return [];
@@ -99,12 +99,12 @@ GAMES.push({
   play(s,m){
     if(m>=90000)return this.init(m-90000);
     if(s.phase==='mark'){
-      if(m===-3){const conf=s.conf+1;return {...s,t:1-s.t,conf,phase:conf>=2?'done':'mark'}}
+      if(m===-3){const conf=s.conf+1,seen=s.seen.slice();seen[s.t]=1;return {...s,t:1-s.t,conf,seen,phase:conf>=2?'done':'mark'}}
       if(m===-4)return {...s,phase:'play',pass:0,dead:null,conf:0};
       const i=m-20000,g=group(s.b,i,nbs(s.N)),dead=s.dead.slice(),v=dead[i]?0:1;for(const p of g.stones)dead[p]=v;
       return {...s,dead,conf:0};
     }
-    if(m===-1){const pass=s.pass+1;const ns={...s,t:1-s.t,pass,last:-1,n:s.n+1};if(pass>=2){ns.phase='mark';ns.dead=Array(s.N*s.N).fill(0);ns.conf=0}return ns}
+    if(m===-1){const pass=s.pass+1;const ns={...s,t:1-s.t,pass,last:-1,n:s.n+1};if(pass>=2){ns.phase='mark';ns.dead=Array(s.N*s.N).fill(0);ns.conf=0;ns.seen=[0,0]}return ns}
     const r=tryPlace(s,m),cap=s.cap.slice();cap[s.t]+=r.captured.length;
     return {...s,b:r.b,t:1-s.t,pass:0,cap,last:m,n:s.n+1,ha:r.ha,hb:r.hb,hist:[...s.hist,r.key]};
   },
@@ -147,7 +147,8 @@ GAMES.push({
     const N=s.N,NB=nbs(N),t=s.t;
     if(s.phase==='mark'){
       // 무작위 대국으로 소유를 추정해 죽은 돌 표시 후 확정
-      if(!s._aiMarked&&s.conf===0){
+      // 상대가 먼저 확정했더라도 한 번은 꼭 확인(죽은 돌이 산 돌로 세어지지 않게)
+      if(!s.seen[t]){
         const own=new Float32Array(N*N);const K=N<12?200:N<15?120:60;
         for(let k=0;k<K;k++){const {b}=playout(s.b,t,N,NB,N*N*3);for(let i=0;i<N*N;i++){const o=b[i]>=0?b[i]:(()=>{let x=-1;for(const q of NB[i]){if(x<0)x=b[q];else if(b[q]!==x)return -1}return x})();if(o===0)own[i]+=1;else if(o===1)own[i]-=1}}
         for(let i=0;i<N*N;i++){if(s.b[i]<0)continue;const o=own[i]/K;const sign=s.b[i]===0?o:-o;if(!s.dead[i]&&sign<-.5)return 20000+i;if(s.dead[i]&&sign>.2)return 20000+i}
