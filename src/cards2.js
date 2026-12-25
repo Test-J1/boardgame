@@ -241,6 +241,7 @@ const isJk=c=>c>=52;
 const atk=c=>c===CJK?7:c===BJK?5:rk(c)===0?(su(c)===0?5:3):rk(c)===1?2:0;
 const ocSuitN=['♠','♥','♦','♣'];
 function ocCanPlay(s,c){
+  if(s.pen>0&&isJk(s.top))return c===0;   // 조커 공격은 ♠A로만 막음
   if(s.pen>0)return atk(c)>0&&(isJk(c)||s.anyNext||su(c)===s.suit||rk(c)===rk(s.top)&&!isJk(s.top));
   if(isJk(c)||s.anyNext)return true;
   return su(c)===s.suit||(!isJk(s.top)&&rk(c)===rk(s.top));
@@ -286,13 +287,13 @@ function ocAI(s,level){
 }
 GAMES.push({
   id:'onecard',name:'원카드',blurb:'같은 무늬나 같은 숫자를 내며 손패를 먼저 다 털면 이기는 카드 놀이. 공격 카드와 조커가 있어요.',
-  rules:['트럼프 52장과 조커 2장을 씁니다. 7장씩 받고, 바닥 카드와 무늬나 숫자가 같은 카드를 냅니다. 낼 카드가 없으면 한 장 가져옵니다.','공격: 2는 2장, A는 3장, ♠A는 5장, 흑백 조커는 5장, 컬러 조커는 7장. 공격을 받으면 공격 카드(무늬·숫자가 맞거나 조커)로 막아 넘기거나, 쌓인 장수만큼 가져옵니다.','J·Q·K를 내면 한 번 더 냅니다(둘이 할 때 건너뛰기·방향 바꾸기와 같음). 7을 내면 다음 무늬를 정합니다. 조커 다음에는 아무 카드나 낼 수 있습니다.','손패를 먼저 다 털면 승리, 손패가 20장 이상이 되면 파산으로 집니다.'],
+  rules:['트럼프 52장과 조커 2장을 씁니다. 7장씩 받고, 바닥 카드와 무늬나 숫자가 같은 카드를 냅니다. 낼 카드가 없으면 한 장 가져옵니다.','공격: 2는 2장, A는 3장, ♠A는 5장, 흑백 조커는 5장, 컬러 조커는 7장. 공격을 받으면 공격 카드(무늬·숫자가 맞거나 조커)로 막아 넘기거나, 쌓인 장수만큼 가져옵니다. 단, 조커 공격은 ♠A로만 막을 수 있습니다.','J·Q·K를 내면 한 번 더 냅니다(둘이 할 때 건너뛰기·방향 바꾸기와 같음). 7을 내면 다음 무늬를 정합니다. 조커 공격이 끝난 다음에는 아무 카드나 낼 수 있습니다.','손패를 먼저 다 털면 승리, 손패가 20장 이상이 되면 파산으로 집니다.'],
   names:['선','후'],chips:['red','blue'],aspect:1.25,input:'custom',noUndo:true,noCount:true,aiDelay:600,
-  chart:{title:'원카드 카드 효과',btn:'카드 효과 보기',note:'공격 카드는 위로 갈수록 세요. 공격을 받으면 공격 카드로 막아 넘기거나, 쌓인 장수만큼 가져와요.',
+  chart:{title:'원카드 카드 효과',btn:'카드 효과 보기',note:'공격 카드는 위로 갈수록 세요. 공격을 받으면 공격 카드로 막아 넘기거나, 쌓인 장수만큼 가져와요. 조커는 ♠A로만 막을 수 있어요.',
     rows:[
-      {n:'컬러 조커',ex:['t★'],d:'7장 공격 · 아무 데나 낼 수 있음',names:[]},
-      {n:'흑백 조커',ex:['t★'],d:'5장 공격 · 아무 데나 낼 수 있음',names:[]},
-      {n:'♠A',ex:['tA♠'],d:'5장 공격',names:[]},
+      {n:'컬러 조커',ex:['jC'],d:'7장 공격 · 아무 데나 냄 · ♠A로만 막음',names:[]},
+      {n:'흑백 조커',ex:['jB'],d:'5장 공격 · 아무 데나 냄 · ♠A로만 막음',names:[]},
+      {n:'♠A',ex:['tA♠'],d:'5장 공격 · 조커도 막음',names:[]},
       {n:'A',ex:['tA♥','tA♦','tA♣'],d:'3장 공격',names:[]},
       {n:'2',ex:['t2♠','t2♥'],d:'2장 공격',names:[]},
       {n:'J · Q · K',ex:['tJ♠','tQ♥','tK♦'],d:'한 번 더 내기 (둘이 할 때)',names:[]},
@@ -302,7 +303,7 @@ GAMES.push({
   turn:s=>s.t,moves:ocMoves,play:ocPlay,
   end(s){if(!s.done)return null;const N=['선','후'];if(s.bust>=0)return {w:1-s.bust,why:N[s.bust]+' 손패 20장, 파산'};return {w:s.win,why:'손패를 다 털었어요'}},
   turnLabel(s,t){return s.dealt?['선','후'][t]+' 차례':'카드를 돌려 시작'},
-  note(s){if(!s.dealt)return '';return (s.pen?`공격 ${s.pen}장! · `:'')+(s.anyNext?'아무 카드나':'무늬 '+ocSuitN[s.suit])+` · 남은 카드 ${s.hands[0].length}:${s.hands[1].length}`},
+  note(s){if(!s.dealt)return '';return (s.pen?`공격 ${s.pen}장! · `:'')+(s.pen&&isJk(s.top)?'조커는 ♠A로만 막아요':s.anyNext?'아무 카드나':'무늬 '+ocSuitN[s.suit])+` · 남은 카드 ${s.hands[0].length}:${s.hands[1].length}`},
   startHint:()=>'아래 카드 돌리기를 누르세요.',
   extra(s){if(!s.dealt)return [{label:'카드 돌리기',move:DEAL+rnd(10000),main:true}];return [{label:s.pen?`${s.pen}장 가져오기`:'한 장 가져오기',move:OC_DRAW}]},
   next:()=>[{label:'다음 판',move:DEAL+rnd(10000),main:true}],
@@ -327,7 +328,7 @@ GAMES.push({
     OCL.rects.push({k:'deck',x:dx-cw/2,y:dy,w:cw,h:ch});
     jcard(ctx,W*.56-cw/2,dy,cw,s.top);
     if(s.pen)pill(ctx,'공격 '+s.pen+'장',W*.78,dy+ch*.3,Math.max(13,W*.03),'#c0392b');
-    pill(ctx,s.anyNext?'아무거나':'무늬 '+ocSuitN[s.suit],W*.78,dy+ch*.75,Math.max(13,W*.03),'rgba(0,0,0,.4)',s.suit===1||s.suit===2?'#ff8a80':'#fff');
+    pill(ctx,s.pen&&isJk(s.top)?'♠A로만':s.anyNext?'아무거나':'무늬 '+ocSuitN[s.suit],W*.78,dy+ch*.75,Math.max(13,W*.03),'rgba(0,0,0,.4)',s.suit===1||s.suit===2?'#ff8a80':'#fff');
     // 내 손패
     const h=s.hands[me].slice().sort((a,b)=>(isJk(a)?99:su(a)*13+rk(a))-(isJk(b)?99:su(b)*13+rk(b)));
     const step=Math.min(cw*.7,(W*.9-cw)/Math.max(1,h.length-1)),y=H*.95-ch,x0=W/2-(cw+step*(h.length-1))/2;
@@ -342,7 +343,15 @@ GAMES.push({
   }
 });
 // 조커까지 그리는 카드
+const JKC=['#d63a3a','#c96a10','#2f8f46','#2467c9','#8a3bb5'];
 function jcard(ctx,x,y,w,c,hl){if(!isJk(c))return card(ctx,x,y,w,c,true,hl);
-  const h=w*1.42,r=w*.09;ctx.save();shadow(ctx,x,y,w,h,r);ctx.fillStyle='#fdfcf7';ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
-  const col=c===CJK?'#c62828':'#1d1d22';txt(ctx,'★',x+w/2,y+h*.42,w*.6,col,'center','"Noto Sans Symbols 2","Segoe UI Symbol",sans-serif');txt(ctx,'JOKER',x+w/2,y+h*.8,w*.2,col);
+  const h=w*1.42,r=w*.09;ctx.save();shadow(ctx,x,y,w,h,r);const col=c===CJK;
+  // 컬러 조커는 무지개색 바탕, 흑백 조커는 검은 바탕
+  if(col){const g=ctx.createLinearGradient(x,y,x+w,y+h);JKC.forEach((k,i)=>g.addColorStop(i/(JKC.length-1),k));ctx.fillStyle=g}else ctx.fillStyle='#26262c';
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();ctx.shadowColor='transparent';
+  const f='"Noto Sans Symbols 2","Segoe UI Symbol",sans-serif',st='#fff';
+  // 겹쳐 있어도 알아보게 왼쪽 위에도 표시
+  txt(ctx,'★',x+w*.17,y+h*.12,w*.24,st,'center',f);txt(ctx,'★',x+w/2,y+h*.42,w*.58,st,'center',f);
+  txt(ctx,col?'컬러':'흑백',x+w/2,y+h*.7,w*.25,st);txt(ctx,'조커',x+w/2,y+h*.86,w*.25,st);
+  ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.lineWidth=1;ctx.strokeStyle='rgba(255,255,255,.55)';ctx.stroke();
   if(hl){ctx.lineWidth=3;ctx.strokeStyle='#ffd36a';ctx.stroke()}ctx.restore()}

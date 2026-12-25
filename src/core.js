@@ -210,7 +210,7 @@ function mqttConnect(url,cid,topic,will){return new Promise((res,rej)=>{
     end:()=>{try{send(new Uint8Array([0xE0,0]));ws.close()}catch(e){}}
   };
 })}
-const BUILD='v1223a';
+const BUILD='v1225a';
 // 모든 중계 서버에 동시에 붙어서 같은 내용을 보냄: 서로 다른 서버에 붙어 못 만나는 일을 막음
 function mqttRoom(key){return new Promise((res,rej)=>{
   const me='p'+newCode()+newCode(),topic='bgk7/'+key;
@@ -601,6 +601,7 @@ $('meBtn').addEventListener('click',()=>openLogin());
 function chip2(tok){const sp=document.createElement('span');
   if(tok[0]==='h'){const m=parseInt(tok.slice(1)),k=tok.slice(-1);sp.className='hw'+(k==='g'?' g':'');sp.textContent=m;const sm=document.createElement('small');sm.textContent=k==='g'?'光':k==='y'?'열끗':'';sp.appendChild(sm)}
   else if(tok[0]==='t'){const v=tok.slice(1);sp.className='tc'+(/[♥♦]/.test(v)?' r':'');sp.textContent=v}
+  else if(tok[0]==='j'){sp.className='tc jk'+tok[1];sp.textContent='★'}   // 조커: jC 컬러, jB 흑백
   else{const i=document.createElement('i');i.textContent=tok;return i}
   return sp}
 function exLine(toks,el){for(const x of toks)el.appendChild(chip2(x))}
